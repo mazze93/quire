@@ -1,0 +1,13 @@
+.DS_Store
+*.app/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+build/
+.private/
+.env*
+*.p12
+*.mobileprovision
+*.pdf
+*.xcarchive/

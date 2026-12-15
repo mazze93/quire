@@ -1,0 +1,33 @@
+# Quire · native research editor
+
+Local prototype for macOS 26 and iOS/iPadOS 26 or later. Open Quire.app on this Mac or open Quire.xcodeproj in Xcode and run the Quire scheme. Choose a development team for a physical device. No external packages. The local Mac debug build is ad hoc signed, unsandboxed and intended only for development.
+
+## A first session
+
+1. Duplicate a UTF-8 Markdown file in Finder or Files and open the copy in Quire. DocumentGroup edits in place. The preamble, including YAML, stays editable. Select a chapter in Manuscript. Use the movement controls to rearrange it. Refresh outline after typing or removing first-level headings. Keep a heading at the top of each chapter.
+2. Select text and apply Markdown formatting. The source stays visible. Use Evidence for a UTF-8 CSV or TSV with equal-width rows up to 250 KB, or try dropping files on the editor footer. Imported tables append to the section. File receipts include names, sizes and SHA-256 hashes up to 16 MB per source. Retain the originals separately. Sharing a report shares its imported values and receipts.
+3. In triple-backtick blocks label code js, javascript or swift. Inspect code checks JavaScript script syntax without execution. On a Mac with Xcode, SourceKit-LSP lists Swift declarations in a temporary standalone document. No project context, live completions, evaluation or full diagnostics.
+4. Review uses Apple Foundation Models when available. Suggestions can be copied or appended. Inspect every citation, number and characterization. Large sections may exceed the model context. There is no cloud fallback.
+5. Appearance stores local preferences and one favorite. Use six-digit hex without a leading hash and installed font names. CSS applies to the report preview and print only. Preview the full manuscript, then use Print and the system PDF options. Preview implements a Markdown subset. Complex nested syntax, YAML theme import, citations, card layouts, page references and the original renderer's table of contents still require the editorial generator. CSS is local and does not travel with the Markdown file.
+6. In Shortcuts look for Outline Markdown report and Make Markdown evidence table. Both take text and return text.
+
+## Check the build
+
+Run from this directory with the original nine-chapter report as the last argument.
+
+```sh
+swiftc Research.swift Tests.swift -o /tmp/quireTests
+/tmp/quireTests /path/to/report.md
+xcodebuild -scheme Quire -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -scheme Quire -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+The executable tests exercise the source model, CSV, evidence receipts, JavaScript syntax, and Swift language server. They do not interact with the interface. Before relying on the app for original work, test recovery, autosave, undo, accessibility, file provider drops, multiwindow conflicts and the printed output on copies.
+
+## Design priority
+
+The next unit of work is a claim linked to a precise source row. A reimport should show changed values and mark affected passages for review. Keep quotations intact, identify author interpretation separately, and let the author accept or reject each proposed edit. Follow with attributed editing, table-cell editing, citation management, and a shared print layout engine.
+
+## License
+
+Copyright 2026 Mazze LeCzzare Frazer. Quire is free software under [AGPL-3.0-only](LICENSE), without warranty. See [commercial licensing](COMMERCIAL-LICENSE.md) for inquiries about other terms.
