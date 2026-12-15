@@ -1,0 +1,40 @@
+{
+  "example": {
+    "parts": [
+      "---\ntitle: \"Class Closure\"\nsubtitle: \"A teaching case in verification\"\n---\n",
+      "# When two readers agree\n\nA chapter index and a print preview both report two chapters. Can a reader conclude that the manuscript has exactly two chapters?\n\nThis teaching case uses invented measurements and a real editor test. It contains no private research data.\n\n",
+      "# Policy\n\nA first-level Markdown heading begins a chapter. Inside a fenced code example the same characters are literal text.\n\n",
+      "# A counterexample\n\n~~~markdown\n# This belongs inside a sample\n~~~\n\nThe line inside the sample must not enter the contents list.\n\n",
+      "# Measurements\n\n| Reader | Count | Basis |\n| --- | --- | --- |\n| Index | 2 | Illustrative |\n| Preview | 2 | Illustrative |\n\n",
+      "# Interpretation\n\nThe readings agree. Neither reader used an independently labeled reference. The readings alone cannot establish accuracy.[^policy]\n\n[^policy]: The expected result must come from the stated chapter policy.\n\n",
+      "# Experiment\n\nChange only the length of the fence. Repeat with a tilde fence and a backtick fence. Record the exact headings each reader found.\n\n",
+      "# Decision\n\nKeep a hand-labeled test alongside the shared parser. A shared implementation can make two incorrect results identical.\n\n",
+      "# Appendix A \u00b7 What to preserve\n\nKeep the source bytes, expected chapter names, parser version and observed results together.\n\n",
+      "# Appendix B \u00b7 Open question\n\nHow should an editor present an unfinished fence while a writer is still typing?\n"
+    ],
+    "path": "Examples/ClassClosure/report.md",
+    "rev": "4f493fa3ea947a74014c314795b505f5e5296d36",
+    "sha256": "89390ac4bef416254de7de2cd0c0642f9be5aa9dbf8f504729907ba1cefa7fa1"
+  },
+  "history": [
+    {
+      "parts": [
+        "# A notebook that tests its editor\n\nOn 14 December 2026 we started with a question. Can a reader follow a claim in this development log back to the observation that justified it?\n\nThe first test is deliberately ordinary. Open this document, change a sentence in one chapter, and check that every other chapter survives. A writer should be able to trust that operation long before trusting a generated revision.\n\n",
+        "# Baseline\n\nThe prototype edits UTF-8 Markdown on Apple platforms. It splits a manuscript at first-level headings, turns delimited files into tables and offers local review. Its preview and its outline use separate parsers. That gives us a concrete question for the next experiment. Do they agree on where a chapter begins?\n"
+      ],
+      "path": "docs/journal/SESSION.md",
+      "rev": "bc09fee4fb0eb0efb0b8bf1f2c44e298506195c3",
+      "sha256": "d38a5d2fe27acaf4bd436aeca4585a2c9c033e3d67e028fd6e1513a0cf742cc9"
+    },
+    {
+      "parts": [
+        "# A notebook that tests its editor\n\nOn 14 December 2026 we started with a question. Can a reader follow a claim in this development log back to the observation that justified it?\n\nThe first test is deliberately ordinary. Open this document, change a sentence in one chapter, and check that every other chapter survives. A writer should be able to trust that operation long before trusting a generated revision.\n\n",
+        "# Baseline\n\nThe prototype edits UTF-8 Markdown on Apple platforms. It splits a manuscript at first-level headings, turns delimited files into tables and offers local review. Its preview and its outline use separate parsers. That gives us a concrete question for the next experiment. Do they agree on where a chapter begins?\n",
+        "# Two local models, one unsupported inference\n\nOn 14 December 2026 we asked two local models to interpret the same measurement. Both readers counted two chapters. Nobody supplied the true count.\n\n| Model | Phrase in its answer | Editorial decision |\n| --- | --- | --- |\n| Apple Foundation Models | establishes a discrepancy | Reject |\n| Qwen3 8B 4-bit via MLX | incorrectly list two chapters | Reject |\n\nAgreement is observed. Accuracy remains unknown. Both answers went beyond the evidence in different ways. This is one prompt and one run per model. It tells us nothing about their relative reliability across manuscripts.\n\nFor Quire, the practical lesson is to show the source beside the suggestion and leave acceptance with the writer. The prompt and generation settings live in scripts/compare.sh and scripts/review.swift.\n"
+      ],
+      "path": "docs/journal/SESSION.md",
+      "rev": "4f493fa3ea947a74014c314795b505f5e5296d36",
+      "sha256": "f20233c7e5d5abcc4ecd58e43902f3ee4bc135cbe68b7318cb92109aae6a80e8"
+    }
+  ]
+}

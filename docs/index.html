@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quire · The open notebook</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#f7f4eb;color:#202f2b;--rust:#99452b;--line:#cbcbbd;font:16px system-ui}main{max-width:1260px;margin:auto;padding:0 5% 64px}
+header,nav,footer,.row{display:flex;align-items:center;gap:20px;flex-wrap:wrap}header{justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--line)}a{color:inherit;text-underline-offset:4px}a:hover{color:var(--rust)}
+.logo{font:italic 35px Georgia;letter-spacing:-2px}.logo:before{content:"❧";color:var(--rust);margin-right:12px}
+nav,button,select{font:500 14px system-ui}h1,h2{font:normal clamp(40px,6vw,76px)/1.06 Georgia;letter-spacing:-.045em;margin:14px 0 24px}h1 em{color:var(--rust)}.eyebrow,label,small{font:600 11px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--rust)}
+.intro{padding:56px 0 22px}.intro p{max-width:640px;line-height:1.6}
+.controls{background:#183b35;color:#fff9e9;padding:20px 24px;display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center}.controls small,.controls label{color:#c9e8d6}
+input{accent-color:#edbe83;width:100%;cursor:pointer}button,select{background:none;color:inherit;border:1px solid var(--line);padding:9px 13px;border-radius:5px;cursor:pointer}
+button:hover,button.active{background:#e7e3d4;color:#263d34}button:disabled{opacity:.45;cursor:default}button.primary{background:#f3ce99;color:#202f2b;border:0}
+section{display:grid;grid-template-columns:230px 1fr;border:1px solid var(--line);background:#fffdf6;min-height:430px}
+aside{background:#f0ede3;padding:28px 16px}aside button{display:block;text-align:left;line-height:1.45;width:100%;border:0;margin:6px 0}article{padding:36px 7%;min-width:0}
+h2{font-size:clamp(32px,4vw,46px)}#page{font:19px/1.62 Georgia;overflow-wrap:anywhere}#page p{white-space:pre-wrap}table{font:14px/1.5 system-ui;width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--rust)}pre{white-space:pre-wrap;font:15px/1.5 monospace}textarea{width:100%;min-height:360px;padding:16px;line-height:1.6;font-size:16px;background:#fffef8;color:inherit}
+footer{justify-content:space-between;padding:20px 0;font:13px monospace}details{overflow-wrap:anywhere;font:14px/1.7 monospace}summary{cursor:pointer}
+@media(max-width:720px){section,.controls{grid-template-columns:1fr}.controls{gap:14px}aside{display:flex;overflow:auto;padding:8px}aside button{min-width:145px}aside small{display:none}article{padding:22px}nav{gap:12px}.intro{padding-top:30px}th,td{padding:5px}}
+</style>
+<main>
+<header><span class="logo">Quire</span><nav><a href="RESEARCH.md">Research notes</a><a href="https://github.com/mazze93/quire">Source ↗</a></nav></header>
+<div class="intro"><small>Open notebook &nbsp; / &nbsp; 01</small>
+<h1>How did we <em>know?</em></h1>
+<p>Read the journal we use to build Quire, a research editor for Apple devices. Rewind to an earlier draft, inspect its source, or try an edit in your own copy.</p></div>
+<div class="controls">
+<select id="book" aria-label="Manuscript"><option value="history">Development journal</option><option value="example">Class Closure · example</option></select>
+<div><label id="edition" for="slider">Loading editions</label><input type="range" id="slider" min="0" value="0" disabled></div>
+<button id="fork" class="primary" disabled>Edit a copy</button></div>
+<section><aside id="chapters"></aside>
+<article><div id="readout" class="eyebrow"></div><div id="page" aria-live="polite"></div>
+<textarea id="draft" aria-label="Edit chapter Markdown" hidden></textarea>
+<div class="row" id="actions" hidden><button id="save">Download Markdown</button><button id="reset">Discard copy</button></div>
+</article></section>
+<footer><a id="source">Source revision</a><span id="status">No account required</span></footer>
+<details><summary>Verify this edition</summary><p id="proof"></p>
+<p>Each edition comes from Git. Quire’s Swift document engine splits the original into chapters. This browser checks the reassembled bytes against the published SHA-256 digest. The browser typesetting is an approximation. Your edits stay in memory until downloaded or discarded.</p>
+<a href="https://github.com/mazze93/quire/blob/main/scripts/snapshot.py">Inspect the snapshot generator ↗</a></details>
+</main>
+<script src="reader.js"></script>
+</html>

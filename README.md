@@ -1,4 +1,8 @@
-# Quire · native research editor
+# Quire · Research writing for Mac, iPhone and iPad
+
+[Open the public notebook](https://mazze93.github.io/quire/) · [Read the running journal](docs/journal/SESSION.md) · [Try the Class Closure example](Examples/ClassClosure/report.md)
+
+Replay actual writing sessions, inspect source revisions and edit a disposable copy in the browser. The native app is an early prototype.
 
 Local prototype for macOS 26 and iOS/iPadOS 26 or later. Open Quire.app on this Mac or open Quire.xcodeproj in Xcode and run the Quire scheme. Choose a development team for a physical device. No external packages. The local Mac debug build is ad hoc signed, unsandboxed and intended only for development.
 
