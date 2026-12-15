@@ -113,6 +113,10 @@ struct Desk: View {
   @State private var pdf: ExportPDF?
   @State private var exporting = false
   @Binding var draft: Draft
+  @State private var appendOnly = false
+  @State private var pending = ""
+  @State private var endRequest = 0
+  @FocusState private var composing: Bool
   @State private var index = 0
   @State private var selection = AttributedTextSelection()
   @State private var checkHash = ""
@@ -140,7 +144,7 @@ struct Desk: View {
   var position: Int { min(index, draft.parts.count - 1) }
   var text: String { draft.parts[position] }
   var section: Binding<String> {
-    Binding(get: { text }, set: { draft.parts[position] = $0 })
+    Binding(get: { text }, set: { if !appendOnly { draft.parts[position] = $0 } })
   }
   func title(_ i: Int) -> String {
     let part = draft.parts[i]
@@ -295,31 +299,33 @@ struct Desk: View {
             position == i ? p.tint.opacity(0.18) : Color.clear)
         }
       }
-      Button {
-        if !text.hasSuffix("\n") { section.wrappedValue += "\n\n" }
-        selection = AttributedTextSelection()
-        draft.parts.insert("# New section\n\n", at: position + 1)
-        index = position + 1
-        column = .detail
-        preview = false
-      } label: {
-        Label("Add section", systemImage: "plus")
-      }
-      Button("Move section up") {
-        selection = AttributedTextSelection()
-        draft.parts.swapAt(position, position - 1)
-        index = position - 1
-      }.disabled(position == 0 || (position == 1 && draft.parts.first?.hasPrefix("# ") == false))
-      Button("Move section down") {
-        selection = AttributedTextSelection()
-        draft.parts.swapAt(position, position + 1)
-        index = position + 1
-      }.disabled(position + 1 >= draft.parts.count || (position == 0 && !text.hasPrefix("# ")))
-      Button("Refresh outline") {
-        selection = AttributedTextSelection()
-        draft.parts = Research.sections(Research.join(draft.parts))
-        index = position
-      }
+      Group {
+        Button {
+          if !text.hasSuffix("\n") { section.wrappedValue += "\n\n" }
+          selection = AttributedTextSelection()
+          draft.parts.insert("# New section\n\n", at: position + 1)
+          index = position + 1
+          column = .detail
+          preview = false
+        } label: {
+          Label("Add section", systemImage: "plus")
+        }
+        Button("Move section up") {
+          selection = AttributedTextSelection()
+          draft.parts.swapAt(position, position - 1)
+          index = position - 1
+        }.disabled(position == 0 || (position == 1 && draft.parts.first?.hasPrefix("# ") == false))
+        Button("Move section down") {
+          selection = AttributedTextSelection()
+          draft.parts.swapAt(position, position + 1)
+          index = position + 1
+        }.disabled(position + 1 >= draft.parts.count || (position == 0 && !text.hasPrefix("# ")))
+        Button("Refresh outline") {
+          selection = AttributedTextSelection()
+          draft.parts = Research.sections(Research.join(draft.parts))
+          index = position
+        }
+      }.disabled(appendOnly)
     }.navigationTitle("Quire")
   }
   var tools: some View {
@@ -396,6 +402,67 @@ struct Desk: View {
       }.padding(.horizontal, 22).padding(.vertical, 12)
     }.buttonStyle(.plain)
   }
+  private func jumpToEnd() {
+    index = draft.parts.lastIndex(where: { !$0.isEmpty }) ?? 0
+    preview = false
+    column = .detail
+    endRequest += 1
+    composing = true
+  }
+
+  private func commitAppend() {
+    guard appendOnly, !pending.isEmpty else { return }
+    draft.parts = Research.appending(pending, to: draft.parts)
+    pending = ""
+    jumpToEnd()
+  }
+
+  private var appendPanel: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Label("Append only", systemImage: "lock.fill").font(.headline)
+        Spacer()
+        Button("Go to end") { jumpToEnd() }
+
+      }.padding()
+      Divider()
+      ScrollViewReader { proxy in
+        ScrollView {
+          Text(p.manuscript(text)).textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(22)
+          Color.clear.frame(height: 1).id("tail")
+        }
+        .onAppear {
+          proxy.scrollTo("tail", anchor: .bottom)
+          composing = true
+        }
+        .onChange(of: endRequest) { proxy.scrollTo("tail", anchor: .bottom) }
+        .onChange(of: position) {
+          proxy.scrollTo("tail", anchor: position == draft.parts.count - 1 ? .bottom : .top)
+        }
+        .onChange(of: text) { proxy.scrollTo("tail", anchor: .bottom) }
+        .onChange(of: composing) { if composing { proxy.scrollTo("tail", anchor: .bottom) } }
+      }
+      Divider()
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Append to the end of " + title(draft.parts.lastIndex(where: { !$0.isEmpty }) ?? 0))
+          .font(.caption).bold()
+        TextField("Continue the last line…", text: $pending, axis: .vertical)
+          .lineLimit(1...6).textFieldStyle(.roundedBorder)
+          .foregroundStyle(.primary).focused($composing).autocorrectionDisabled()
+        HStack {
+          Text(pending.isEmpty ? "Return adds a line break" : "Draft has not been saved")
+            .font(.caption)
+          Spacer()
+          if !pending.isEmpty { Button("Clear") { pending = "" } }
+          Button("Append") { commitAppend() }
+            .keyboardShortcut(.return, modifiers: .command)
+            .buttonStyle(.borderedProminent).disabled(pending.isEmpty)
+        }
+      }.padding()
+    }
+  }
+
   var detail: some View {
     VStack(spacing: 0) {
       if preview {
@@ -407,6 +474,8 @@ struct Desk: View {
             web = WKWebView(frame: .zero, configuration: Reader.configuration())
           }
         }
+      } else if appendOnly {
+        appendPanel
       } else {
         tools
         Divider()
@@ -448,7 +517,7 @@ struct Desk: View {
       }
     }
     .dropDestination(for: URL.self) { urls, _ in
-      guard !preview, urls.allSatisfy({ $0.isFileURL }) else { return false }
+      guard !preview, !appendOnly, urls.allSatisfy({ $0.isFileURL }) else { return false }
       collect(urls)
       return true
     } isTargeted: {
@@ -457,10 +526,21 @@ struct Desk: View {
     .navigationTitle(preview ? "Full report" : title(position))
     .toolbar {
       Button {
+        appendOnly.toggle()
+        if appendOnly { jumpToEnd() }
+      } label: {
+        Label(
+          appendOnly ? "Resume editing" : "Append only",
+          systemImage: appendOnly ? "lock.fill" : "lock.open")
+      }
+      .help(appendOnly ? "Resume editing" : "Append only")
+      .keyboardShortcut("l", modifiers: [.command, .shift])
+      .disabled(!pending.isEmpty || busy || importing)
+      Button {
         preview.toggle()
       } label: {
         Label(preview ? "Write" : "Preview", systemImage: preview ? "pencil" : "book.pages")
-      }.keyboardShortcut("p", modifiers: [.command, .shift])
+      }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(!pending.isEmpty)
       Button {
         sheet = preview ? "Publication" : "Appearance"
       } label: {

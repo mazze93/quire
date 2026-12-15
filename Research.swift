@@ -613,3 +613,15 @@ enum Press {
     return buffer as Data
   }
 }
+
+extension Research {
+  /// The draft is a literal suffix. Never rejoin or normalize existing chapters here.
+  static func appending(_ suffix: String, to parts: [String]) -> [String] {
+    guard !suffix.isEmpty else { return parts }
+    var result = parts
+    guard let last = result.lastIndex(where: { !$0.isEmpty }) else { return [suffix] }
+    result.removeSubrange((last + 1)..<result.count)
+    result[last].append(contentsOf: suffix)
+    return result
+  }
+}

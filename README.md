@@ -42,3 +42,9 @@ The next unit of work is a claim linked to a precise source row. A reimport shou
 ## License
 
 Copyright 2026 Mazze LeCzzare Frazer. Quire is free software under [AGPL-3.0-only](LICENSE), without warranty. See [commercial licensing](COMMERCIAL-LICENSE.md) for inquiries about other terms.
+
+## Append only
+
+Use the lock in the toolbar or Shift-Command-L. Earlier chapters remain selectable. Enter text in the draft field and choose Append (Command-Return). The exact text goes after the final character of the manuscript, even if you are reading an earlier chapter. Include any spaces and line breaks you want. Append or clear your draft before leaving the mode. Drafts are held in memory and are lost if you close the window without appending.
+
+This is a per-window editing aid. It does not change the Markdown file format or enforce immutability across document undo, other windows, file revisions or external editors.

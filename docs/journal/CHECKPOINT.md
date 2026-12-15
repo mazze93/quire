@@ -16,3 +16,5 @@ Read PLAN.md and DECISIONS.md next, then SESSION.md. Start at the first unchecke
 ## Deferred
 
 Device signing, distribution and negotiated commercial agreements remain with the maintainer.
+
+Append-only follow-up · Verify keyboard, paste, undo and unsent draft behavior interactively on both platforms.

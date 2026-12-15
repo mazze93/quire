@@ -41,3 +41,8 @@ On 14 December 2026 a writer reported that the first character landed in the int
 The editor now keeps the value delivered by SwiftUI. The styling pass changes attributes while tracking the selection. The regression inserts one character at a time before a fixed suffix and checks both the text and caret after every insertion. It also replaces a selected word.
 
 Both target builds and the selection tests passed. Native window access was unavailable. The remaining check is to click between two words and type continuously in the running app, then undo.
+# A deliberate way to keep writing forward
+
+A misplaced caret made ordinary typing frustrating. The same observation suggested a useful constraint for field notes. In append-only mode a writer can reread earlier chapters and compose a continuation without editing the record above it.
+
+On 14 December 2026 we checked that adding a suffix preserved the preceding UTF-8 bytes, including when the final chapter was empty. The writer supplies every space and newline. Draft text remains temporary until appended. The mode governs this window and provides no archival guarantee.

@@ -11,3 +11,5 @@
 2026-12-14 · **Use portable footnotes** · A selected assertion can carry a UUID reference to a filename, optional author-entered row and SHA-256 of the entire file. Recheck by selecting the file again. Row accuracy remains a manual judgment. Add a versioned sidecar if per-row tracking requires it.
 
 2026-12-14 · **Preserve selection during styling** · Retain the editor's incoming attributed value and update its attributes with selection tracking. Revisit the approach if device testing shows composition or undo regressions.
+
+2026-12-14 · **Separate composing from appending** · Keep ordinary inline editing as the default. A read-only manuscript and draft field let the writer correct a new entry before adding it. Revisit direct tail typing if device testing shows the explicit Append action interrupts writing.

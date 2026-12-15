@@ -4,6 +4,15 @@ import SwiftUI
 @main struct Tests {
   static func main() throws {
     tryTypingInline()
+    for initial in [[""], ["a", ""], ["a", "b"], ["first\r\n", "👩🏽‍🔬"], ["A\n", "Cafe\u{301}\n"]] {
+      var parts = initial
+      for suffix in ["", " more", "\n", "two\nlines", "👩🏽‍🔬", "\u{301}"] {
+        let expected = Research.join(parts) + suffix
+        parts = Research.appending(suffix, to: parts)
+        precondition(Research.join(parts).utf8.elementsEqual(expected.utf8))
+      }
+    }
+    print("Literal end-of-manuscript appends passed")
     let report = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
     let parts = Research.sections(report)
     precondition(parts.count == 10 && Research.join(parts).utf8.elementsEqual(report.utf8))
