@@ -35,6 +35,17 @@
       "path": "docs/journal/SESSION.md",
       "rev": "4f493fa3ea947a74014c314795b505f5e5296d36",
       "sha256": "f20233c7e5d5abcc4ecd58e43902f3ee4bc135cbe68b7318cb92109aae6a80e8"
+    },
+    {
+      "parts": [
+        "# A notebook that tests its editor\n\nOn 14 December 2026 we started with a question. Can a reader follow a claim in this development log back to the observation that justified it?\n\nThe first test is deliberately ordinary. Open this document, change a sentence in one chapter, and check that every other chapter survives. A writer should be able to trust that operation long before trusting a generated revision.\n\n",
+        "# Baseline\n\nThe prototype edits UTF-8 Markdown on Apple platforms. It splits a manuscript at first-level headings, turns delimited files into tables and offers local review. Its preview and its outline use separate parsers. That gives us a concrete question for the next experiment. Do they agree on where a chapter begins?\n",
+        "# Two local models, one unsupported inference\n\nOn 14 December 2026 we asked two local models to interpret the same measurement. Both readers counted two chapters. Nobody supplied the true count.\n\n| Model | Phrase in its answer | Editorial decision |\n| --- | --- | --- |\n| Apple Foundation Models | establishes a discrepancy | Reject |\n| Qwen3 8B 4-bit via MLX | incorrectly list two chapters | Reject |\n\nAgreement is observed. Accuracy remains unknown. Both answers went beyond the evidence in different ways. This is one prompt and one run per model. It tells us nothing about their relative reliability across manuscripts.\n\nFor Quire, the practical lesson is to show the source beside the suggestion and leave acceptance with the writer. The prompt and generation settings live in scripts/compare.sh and scripts/review.swift.\n",
+        "# When the preview counted a heading inside a sample\n\nThe original print preview recognized triple backticks. The outline also recognized tilde fences. A Markdown example inside a tilde fence could therefore enter the preview as a heading. We changed the two readers to use one fence rule and retained a separate test with an explicit expected count.\n\nOn 14 December 2026 the first automated WebKit print trial grew past 190 MB on the teaching case. We stopped it. A second attempt reached a 16 MB file limit. We removed the print operation and built an exporter with Core Text, a forward progress check and a 256-page ceiling.\n\n| Document | Pages | Bookmarks |\n| --- | --- | --- |\n| Public teaching case | 11 | 11 |\n| Private manuscript through Quire | 18 | 11 |\n| Original editorial reference | 15 | 28 |\n\nAll eleven destinations resolved in each new PDF. That check does not measure table readability, citation accuracy or visual equivalence. Those remain open. The next test should inspect a dense page, a page break inside a table and the position of each cited source.\n\nThe journal itself went through Quire\u2019s Swift chapter splitter and writer. On the public site we replayed the first two versions, edited a temporary copy and reloaded the original. A native window inspection was blocked. We have yet to observe interactive undo and cursor behavior in the styled editor.\n"
+      ],
+      "path": "docs/journal/SESSION.md",
+      "rev": "2f77689cdd1a04ff2254630ed6d7640fa918b333",
+      "sha256": "d44445f685f6c20fc264970bc4949ba92b1096d9b7bedf76ac0d481f86ed3460"
     }
   ]
 }
