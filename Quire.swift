@@ -164,7 +164,12 @@ struct Desk: View {
     }
   }
   func style() {
-    ink = sourceMode ? AttributedString(text) : p.manuscript(text)
+    if !String(ink.characters).utf8.elementsEqual(text.utf8) {
+      selection = AttributedTextSelection()
+      ink = sourceMode ? AttributedString(text) : p.manuscript(text)
+    } else {
+      p.restyle(&ink, selection: &selection, sourceMode: sourceMode)
+    }
   }
   func format(_ before: String, _ after: String = "", _ placeholder: String = "text") {
     var source = text
@@ -409,13 +414,17 @@ struct Desk: View {
           text: Binding(
             get: { ink },
             set: { value in
+              // Keep the exact buffer delivered with SwiftUI's selection transaction.
+              ink = value
               let raw = String(value.characters)
-              if !raw.utf8.elementsEqual(text.utf8) {
-                section.wrappedValue = raw
-                ink = sourceMode ? AttributedString(raw) : p.manuscript(raw)
-              }
+              if !raw.utf8.elementsEqual(text.utf8) { section.wrappedValue = raw }
             }), selection: $selection
         )
+        .onChange(of: ink) {
+          if !sourceMode && String(ink.characters).utf8.elementsEqual(text.utf8) {
+            p.restyle(&ink, selection: &selection, sourceMode: false)
+          }
+        }
         .onAppear { style() }
         .onChange(of: text) { if !String(ink.characters).utf8.elementsEqual(text.utf8) { style() } }
         .onChange(of: p) { style() }

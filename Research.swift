@@ -411,6 +411,23 @@ func render(_ source: String, _ p: Palette) -> String {
 }
 
 extension Palette {
+  // Apply only attributes. Replacing the characters severs the editor's selection anchors.
+  func restyle(
+    _ value: inout AttributedString, selection: inout AttributedTextSelection, sourceMode: Bool
+  ) {
+    let raw = String(value.characters)
+    let target = sourceMode ? AttributedString(raw) : manuscript(raw)
+    guard target != value else { return }
+    value.transform(updating: &selection) { buffer in
+      for run in target.runs {
+        guard let span = Range(run.range, in: raw),
+          let range = Range(span, in: buffer)
+        else { continue }
+        buffer[range].setAttributes(run.attributes)
+      }
+    }
+  }
+
   func manuscript(_ source: String) -> AttributedString {
     var result = AttributedString()
     var fence = ""

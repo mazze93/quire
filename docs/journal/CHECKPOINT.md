@@ -6,6 +6,7 @@ Last updated 2026-12-14
 - [x] 01 Make the journal reproducible and inspectable
 - [x] 02 Build attributed editing and evidence receipts, test document operations
 - [x] 03 Record initial print and model comparisons
+- [x] 03c Preserve inline typing in the selection model. Verify actual keystrokes under 04.
 - [ ] 04 Verify selection, undo, attachment picker and export on devices. Improve table layout and subsection navigation. Benchmark retrieval independently.
 
 ## To resume

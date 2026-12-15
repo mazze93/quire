@@ -34,3 +34,10 @@ On 14 December 2026 the first automated WebKit print trial grew past 190 MB on t
 All eleven destinations resolved in each new PDF. That check does not measure table readability, citation accuracy or visual equivalence. Those remain open. The next test should inspect a dense page, a page break inside a table and the position of each cited source.
 
 The journal itself went through Quire’s Swift chapter splitter and writer. On the public site we replayed the first two versions, edited a temporary copy and reloaded the original. A native window inspection was blocked. We have yet to observe interactive undo and cursor behavior in the styled editor.
+# A caret that left the sentence
+
+On 14 December 2026 a writer reported that the first character landed in the intended position and subsequent characters went to the end. Our byte-preservation tests could pass while the insertion point moved.
+
+The editor now keeps the value delivered by SwiftUI. The styling pass changes attributes while tracking the selection. The regression inserts one character at a time before a fixed suffix and checks both the text and caret after every insertion. It also replaces a selected word.
+
+Both target builds and the selection tests passed. Native window access was unavailable. The remaining check is to click between two words and type continuously in the running app, then undo.

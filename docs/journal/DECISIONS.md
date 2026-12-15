@@ -9,3 +9,5 @@
 2026-12-14 · **Bound pagination** · The unattended WebKit operation generated thousands of page objects on a short sample. Replace it with Core Text and Core Graphics. A first PDFKit serialization also lost the outline. Embed destinations through CGPDFContextSetOutline and reopen with PDFKit. Reconsider only with a bounded regression case.
 
 2026-12-14 · **Use portable footnotes** · A selected assertion can carry a UUID reference to a filename, optional author-entered row and SHA-256 of the entire file. Recheck by selecting the file again. Row accuracy remains a manual judgment. Add a versioned sidecar if per-row tracking requires it.
+
+2026-12-14 · **Preserve selection during styling** · Retain the editor's incoming attributed value and update its attributes with selection tracking. Revisit the approach if device testing shows composition or undo regressions.
