@@ -19,3 +19,18 @@ On 14 December 2026 we asked two local models to interpret the same measurement.
 Agreement is observed. Accuracy remains unknown. Both answers went beyond the evidence in different ways. This is one prompt and one run per model. It tells us nothing about their relative reliability across manuscripts.
 
 For Quire, the practical lesson is to show the source beside the suggestion and leave acceptance with the writer. The prompt and generation settings live in scripts/compare.sh and scripts/review.swift.
+# When the preview counted a heading inside a sample
+
+The original print preview recognized triple backticks. The outline also recognized tilde fences. A Markdown example inside a tilde fence could therefore enter the preview as a heading. We changed the two readers to use one fence rule and retained a separate test with an explicit expected count.
+
+On 14 December 2026 the first automated WebKit print trial grew past 190 MB on the teaching case. We stopped it. A second attempt reached a 16 MB file limit. We removed the print operation and built an exporter with Core Text, a forward progress check and a 256-page ceiling.
+
+| Document | Pages | Bookmarks |
+| --- | --- | --- |
+| Public teaching case | 11 | 11 |
+| Private manuscript through Quire | 18 | 11 |
+| Original editorial reference | 15 | 28 |
+
+All eleven destinations resolved in each new PDF. That check does not measure table readability, citation accuracy or visual equivalence. Those remain open. The next test should inspect a dense page, a page break inside a table and the position of each cited source.
+
+The journal itself went through Quire’s Swift chapter splitter and writer. On the public site we replayed the first two versions, edited a temporary copy and reloaded the original. A native window inspection was blocked. We have yet to observe interactive undo and cursor behavior in the styled editor.

@@ -5,3 +5,7 @@
 2026-12-14 · **Public code, private originals** · The author chose AGPL version 3 and a separate commercial path. Use AGPL-3.0-only for the public grant. The reference manuscript identifies itself as a local working record. Publish an independently written teaching case and keep reference checks local. Any later release of the originals requires separate review. Future licensing changes cannot recall grants already made.
 
 2026-12-14 · **Keep review advisory** · Both local models asserted more than the input justified. Retain the original and require explicit insertion. Reconsider automation only after a labeled study with retained negative cases.
+
+2026-12-14 · **Bound pagination** · The unattended WebKit operation generated thousands of page objects on a short sample. Replace it with Core Text and Core Graphics. A first PDFKit serialization also lost the outline. Embed destinations through CGPDFContextSetOutline and reopen with PDFKit. Reconsider only with a bounded regression case.
+
+2026-12-14 · **Use portable footnotes** · A selected assertion can carry a UUID reference to a filename, optional author-entered row and SHA-256 of the entire file. Recheck by selecting the file again. Row accuracy remains a manual judgment. Add a versioned sidecar if per-row tracking requires it.

@@ -4,7 +4,7 @@
 
 Replay actual writing sessions, inspect source revisions and edit a disposable copy in the browser. The native app is an early prototype.
 
-Local prototype for macOS 26 and iOS/iPadOS 26 or later. Open Quire.app on this Mac or open Quire.xcodeproj in Xcode and run the Quire scheme. Choose a development team for a physical device. No external packages. The local Mac debug build is ad hoc signed, unsandboxed and intended only for development.
+Local prototype for macOS 26 and iOS/iPadOS 26 or later. Open Quire.xcodeproj in Xcode and run the Quire scheme. Choose a development team for a physical device. No external packages. The local Mac debug build is ad hoc signed, unsandboxed and intended only for development.
 
 ## A first session
 
@@ -12,16 +12,23 @@ Local prototype for macOS 26 and iOS/iPadOS 26 or later. Open Quire.app on this 
 2. Select text and apply Markdown formatting. The source stays visible. Use Evidence for a UTF-8 CSV or TSV with equal-width rows up to 250 KB, or try dropping files on the editor footer. Imported tables append to the section. File receipts include names, sizes and SHA-256 hashes up to 16 MB per source. Retain the originals separately. Sharing a report shares its imported values and receipts.
 3. In triple-backtick blocks label code js, javascript or swift. Inspect code checks JavaScript script syntax without execution. On a Mac with Xcode, SourceKit-LSP lists Swift declarations in a temporary standalone document. No project context, live completions, evaluation or full diagnostics.
 4. Review uses Apple Foundation Models when available. Suggestions can be copied or appended. Inspect every citation, number and characterization. Large sections may exceed the model context. There is no cloud fallback.
-5. Appearance stores local preferences and one favorite. Use six-digit hex without a leading hash and installed font names. CSS applies to the report preview and print only. Preview the full manuscript, then use Print and the system PDF options. Preview implements a Markdown subset. Complex nested syntax, YAML theme import, citations, card layouts, page references and the original renderer's table of contents still require the editorial generator. CSS is local and does not travel with the Markdown file.
+5. Appearance stores local preferences and one favorite. Use six-digit hex without a leading hash and installed font names. CSS applies to the HTML preview. In Preview, open Appearance to set an independent publication theme. Export PDF uses native Core Text with a cover, contents, chapter bookmarks and a 256-page limit. It uses the palette and typeface, with simple text for Markdown tables. Preview implements a Markdown subset. Complex nested syntax, YAML theme import, citations, card layouts, page references and the original renderer's table of contents still require the editorial generator. CSS is local and does not travel with the Markdown file.
 6. In Shortcuts look for Outline Markdown report and Make Markdown evidence table. Both take text and return text.
+
+## Trace a claim
+
+Select prose, then choose Evidence → Cite file for selection. Add an optional row number and choose a source. The resulting footnote records its whole-file digest. Use Inspect receipts to compare another copy. A match confirms byte identity alone. Row references are manual. Keep private source names and data out of public manuscripts.
 
 ## Check the build
 
-Run from this directory with the original nine-chapter report as the last argument.
+Use a full clone, Xcode, Python 3 and Node. Run `scripts/verify.sh` for the public fixture, native PDF validation, journal snapshots and both builds. The optional QUIRE_REFERENCE directory requires pdfinfo and is local only. See [research notes](docs/RESEARCH.md) for model trials.
+
+
+For individual checks use the included example.
 
 ```sh
 swiftc Research.swift Tests.swift -o /tmp/quireTests
-/tmp/quireTests /path/to/report.md
+/tmp/quireTests Examples/ClassClosure/report.md
 xcodebuild -scheme Quire -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
 xcodebuild -scheme Quire -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```

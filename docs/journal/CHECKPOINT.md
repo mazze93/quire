@@ -4,8 +4,9 @@ Last updated 2026-12-14
 
 - [x] 00 Preserve prototype and record scope
 - [x] 01 Make the journal reproducible and inspectable
-- [ ] 02 Exercise the native editor and evidence workflow
-- [ ] 03 Measure print fidelity and model performance
+- [x] 02 Build attributed editing and evidence receipts, test document operations
+- [x] 03 Record initial print and model comparisons
+- [ ] 04 Verify selection, undo, attachment picker and export on devices. Improve table layout and subsection navigation. Benchmark retrieval independently.
 
 ## To resume
 
