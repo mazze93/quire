@@ -122,6 +122,7 @@ struct Desk: View {
   @State private var checkHash = ""
   @State private var attaching = false
   @State private var rowReference = ""
+  @State private var macRange = NSRange(location: 0, length: 0)
   @State private var ink = AttributedString()
   @State private var expanded = true
   @State private var sourceMode = false
@@ -158,22 +159,28 @@ struct Desk: View {
     section.wrappedValue = text + (text.hasSuffix("\n\n") ? "" : "\n\n") + value + "\n\n"
   }
   func selectedRange() -> Range<String.Index>? {
-    guard String(ink.characters).utf8.elementsEqual(text.utf8) else { return nil }
-    switch selection.indices(in: ink) {
-    case .insertionPoint(let point): return Range(point..<point, in: text)
-    case .ranges(let ranges):
-      guard ranges.ranges.count == 1, let range = ranges.ranges.first else { return nil }
-      return Range(range, in: text)
-    @unknown default: return nil
-    }
+    #if os(macOS)
+      return Range(macRange, in: text)
+    #else
+      guard String(ink.characters).utf8.elementsEqual(text.utf8) else { return nil }
+      switch selection.indices(in: ink) {
+      case .insertionPoint(let point): return Range(point..<point, in: text)
+      case .ranges(let ranges):
+        guard ranges.ranges.count == 1, let range = ranges.ranges.first else { return nil }
+        return Range(range, in: text)
+      @unknown default: return nil
+      }
+    #endif
   }
   func style() {
-    if !String(ink.characters).utf8.elementsEqual(text.utf8) {
-      selection = AttributedTextSelection()
-      ink = sourceMode ? AttributedString(text) : p.manuscript(text)
-    } else {
-      p.restyle(&ink, selection: &selection, sourceMode: sourceMode)
-    }
+    #if !os(macOS)
+      if !String(ink.characters).utf8.elementsEqual(text.utf8) {
+        selection = AttributedTextSelection()
+        ink = sourceMode ? AttributedString(text) : p.manuscript(text)
+      } else {
+        p.restyle(&ink, selection: &selection, sourceMode: sourceMode)
+      }
+    #endif
   }
   func format(_ before: String, _ after: String = "", _ placeholder: String = "text") {
     var source = text
@@ -479,28 +486,37 @@ struct Desk: View {
       } else {
         tools
         Divider()
-        TextEditor(
-          text: Binding(
-            get: { ink },
-            set: { value in
-              // Keep the exact buffer delivered with SwiftUI's selection transaction.
-              ink = value
-              let raw = String(value.characters)
-              if !raw.utf8.elementsEqual(text.utf8) { section.wrappedValue = raw }
-            }), selection: $selection
-        )
-        .onChange(of: ink) {
-          if !sourceMode && String(ink.characters).utf8.elementsEqual(text.utf8) {
-            p.restyle(&ink, selection: &selection, sourceMode: false)
+        #if os(macOS)
+          ManuscriptView(text: section, range: $macRange, palette: p, plain: sourceMode)
+            .id(position)
+            .padding(.horizontal, 22).padding(.vertical, 18).frame(maxWidth: 860)
+            .frame(maxWidth: .infinity)
+        #else
+          TextEditor(
+            text: Binding(
+              get: { ink },
+              set: { value in
+                // Keep the exact buffer delivered with SwiftUI's selection transaction.
+                ink = value
+                let raw = String(value.characters)
+                if !raw.utf8.elementsEqual(text.utf8) { section.wrappedValue = raw }
+              }), selection: $selection
+          )
+          .onChange(of: ink) {
+            if !sourceMode && String(ink.characters).utf8.elementsEqual(text.utf8) {
+              p.restyle(&ink, selection: &selection, sourceMode: false)
+            }
           }
-        }
-        .onAppear { style() }
-        .onChange(of: text) { if !String(ink.characters).utf8.elementsEqual(text.utf8) { style() } }
-        .onChange(of: p) { style() }
-        .id(position).font(.custom(p.font, size: p.size)).lineSpacing(p.leading)
-        .scrollContentBackground(.hidden).autocorrectionDisabled()
-        .padding(.horizontal, 22).padding(.vertical, 18).frame(maxWidth: 860)
-        .frame(maxWidth: .infinity)
+          .onAppear { style() }
+          .onChange(of: text) {
+            if !String(ink.characters).utf8.elementsEqual(text.utf8) { style() }
+          }
+          .onChange(of: p) { style() }
+          .id(position).font(.custom(p.font, size: p.size)).lineSpacing(p.leading)
+          .scrollContentBackground(.hidden).autocorrectionDisabled()
+          .padding(.horizontal, 22).padding(.vertical, 18).frame(maxWidth: 860)
+          .frame(maxWidth: .infinity)
+        #endif
         Divider()
         HStack {
           Text("\(text.split(whereSeparator: \.isWhitespace).count) words").monospacedDigit()
@@ -630,7 +646,10 @@ struct Desk: View {
     }
     .onChange(of: publication) { printDesign = (try? JSONEncoder().encode(publication)) ?? Data() }
     .onChange(of: p) { design = (try? JSONEncoder().encode(p)) ?? Data() }
-    .onChange(of: position) { selection = AttributedTextSelection() }
+    .onChange(of: position) {
+      selection = AttributedTextSelection()
+      macRange = NSRange(location: 0, length: 0)
+    }
     .fileImporter(
       isPresented: $importing, allowedContentTypes: [.data],
       allowsMultipleSelection: !attaching && checkHash.isEmpty
@@ -686,5 +705,95 @@ struct Reader {
   extension Reader: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView { web }
     func updateUIView(_ view: WKWebView, context: Context) { update(context.coordinator) }
+  }
+#endif
+
+#if os(macOS)
+  /// Keep the native text view in charge of selection, text input and undo.
+  /// SwiftUI supplies chapter changes. Styling only touches storage attributes.
+  private struct ManuscriptView: NSViewRepresentable {
+    @Binding var text: String
+    @Binding var range: NSRange
+    var palette: Palette
+    var plain: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+      let scroll = NSTextView.scrollableTextView()
+      let view = scroll.documentView as! NSTextView
+      scroll.drawsBackground = false
+      view.drawsBackground = false
+      view.isRichText = false
+      view.allowsUndo = true
+      view.isAutomaticSpellingCorrectionEnabled = false
+      view.isAutomaticQuoteSubstitutionEnabled = false
+      view.isAutomaticDashSubstitutionEnabled = false
+      view.delegate = context.coordinator
+      view.string = text
+      context.coordinator.decorate(view)
+      return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+      guard let view = scroll.documentView as? NSTextView else { return }
+      let coordinator = context.coordinator
+      let themeChanged = coordinator.owner.palette != palette || coordinator.owner.plain != plain
+      coordinator.owner = self
+      guard !view.hasMarkedText() else { return }
+      let changed = !view.string.utf8.elementsEqual(text.utf8)
+      if changed {
+        let previous = view.selectedRange()
+        coordinator.syncing = true
+        view.string = text
+        view.setSelectedRange(
+          NSRange(location: min(previous.location, view.string.utf16.count), length: 0))
+        coordinator.syncing = false
+      }
+      if changed || themeChanged { coordinator.decorate(view) }
+    }
+
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
+      var owner: ManuscriptView
+      var syncing = false
+      init(_ owner: ManuscriptView) { self.owner = owner }
+
+      func textDidChange(_ notification: Notification) {
+        guard !syncing, let view = notification.object as? NSTextView else { return }
+        owner.text = view.string
+        if !view.hasMarkedText() { decorate(view) }
+        owner.range = view.selectedRange()
+      }
+
+      func textViewDidChangeSelection(_ notification: Notification) {
+        guard !syncing, let view = notification.object as? NSTextView else { return }
+        owner.range = view.selectedRange()
+      }
+
+      func decorate(_ view: NSTextView) {
+        guard let storage = view.textStorage else { return }
+        syncing = true
+        defer { syncing = false }
+        let p = owner.palette
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = p.leading
+        let base: [NSAttributedString.Key: Any] = [
+          .font: NSFont(name: p.font, size: p.size) ?? NSFont.systemFont(ofSize: p.size),
+          .foregroundColor: NSColor(p.inkColor), .paragraphStyle: paragraph,
+        ]
+        view.insertionPointColor = NSColor(p.inkColor)
+        storage.beginEditing()
+        storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
+        if !owner.plain {
+          let styled = NSAttributedString(p.manuscript(view.string))
+          styled.enumerateAttributes(in: NSRange(location: 0, length: styled.length)) {
+            attributes, span, _ in
+            storage.addAttributes(attributes, range: span)
+          }
+        }
+        storage.endEditing()
+        view.typingAttributes = base
+      }
+    }
   }
 #endif

@@ -1,6 +1,6 @@
 # Checkpoint
 
-Last updated 2026-12-14
+Last updated 2026-12-16
 
 - [x] 00 Preserve prototype and record scope
 - [x] 01 Make the journal reproducible and inspectable
@@ -17,4 +17,4 @@ Read PLAN.md and DECISIONS.md next, then SESSION.md. Start at the first unchecke
 
 Device signing, distribution and negotiated commercial agreements remain with the maintainer.
 
-Append-only follow-up · Verify keyboard, paste, undo and unsent draft behavior interactively on both platforms.
+Mac trial verified typing, one undo, source replacement, paste, append and save. Check draft loss, cross-chapter undo and iOS interaction next.

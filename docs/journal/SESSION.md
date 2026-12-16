@@ -46,3 +46,10 @@ Both target builds and the selection tests passed. Native window access was unav
 A misplaced caret made ordinary typing frustrating. The same observation suggested a useful constraint for field notes. In append-only mode a writer can reread earlier chapters and compose a continuation without editing the record above it.
 
 On 14 December 2026 we checked that adding a suffix preserved the preceding UTF-8 bytes, including when the final chapter was empty. The writer supplies every space and newline. Draft text remains temporary until appended. The mode governs this window and provides no archival guarantee.
+# When green tests missed a moving caret
+
+On 16 December 2026 we ran the Mac app against a copy of the teaching case. The selection tests passed. Typing three keys before Closure put x in the title and y and z on subsequent lines. Source mode also failed.
+
+The Mac editor now lets AppKit own the selection. A fresh trial produced xyzClosure. Undo removed z. Replacing xy in source mode produced abcClosure. We then pasted Tail test into Append Only, pressed Command-Return and saved. The resulting bytes matched the original with exactly those two changes.
+
+An earlier disposable copy contained an unexplained bold placeholder. The clean run did not reproduce it. The simulator build passed. Interactive iOS testing remains open.
