@@ -48,3 +48,9 @@ Copyright 2026 Mazze LeCzzare Frazer. Quire is free software under [AGPL-3.0-onl
 Use the lock in the toolbar or Shift-Command-L. Earlier chapters remain selectable. Enter text in the draft field and choose Append (Command-Return). The exact text goes after the final character of the manuscript, even if you are reading an earlier chapter. Include any spaces and line breaks you want. Append or clear your draft before leaving the mode. Drafts are held in memory and are lost if you close the window without appending.
 
 This is a per-window editing aid. It does not change the Markdown file format or enforce immutability across document undo, other windows, file revisions or external editors.
+
+## Reproduce the visual review
+
+Run `scripts/check-visual.sh` on macOS to draw the actual document view twice and compare PNG digests. It exercises Folio at 1080 × 700 and 760 × 540 and Tessera at 1080 × 700. The window chrome is excluded. The same OS, fonts and appearance settings are required for pixel comparisons. Run `scripts/visual.sh 08c9585` for the original layout. Results stay in `.build/visual`. To regenerate the Mac icon run `mkdir -p .build/Quire.iconset && swift scripts/Icon.swift && iconutil -c icns .build/Quire.iconset -o Quire.icns`.
+
+For local launch checks, set QUIRE_OPEN_PROOF=1 in the launched process and capture standard output. When a document view appears, Quire prints the byte and section counts if the decoded document matches the file on disk. Restored windows may also produce counts.

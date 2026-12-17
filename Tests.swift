@@ -15,6 +15,11 @@ import SwiftUI
     print("Literal end-of-manuscript appends passed")
     let report = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
     let parts = Research.sections(report)
+    precondition(Research.firstChapter(parts) == 1)
+    precondition(Research.firstChapter(["# New"]) == 0)
+    precondition(Research.firstChapter(["Introduction", "# Chapter"]) == 0)
+    precondition(Research.firstChapter(["---\r\ntitle: Q\r\n---\r\n", "# Start"]) == 1)
+    precondition(Palette.styles.map(\.darkPaper) == [false, true, false])
     precondition(parts.count == 10 && Research.join(parts).utf8.elementsEqual(report.utf8))
     precondition(Research.join(["# A", "# B"]) == "# A\n\n# B")
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(

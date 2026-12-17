@@ -15,3 +15,5 @@
 2026-12-14 · **Separate composing from appending** · Keep ordinary inline editing as the default. A read-only manuscript and draft field let the writer correct a new entry before adding it. Revisit direct tail typing if device testing shows the explicit Append action interrupts writing.
 
 2026-12-16 · **Let AppKit own Mac text input** · The model test passed while separate keystrokes moved to later lines in the running editor. Use NSTextView for Mac selection and apply styles to storage attributes. Retain SwiftUI on iOS until device observations justify changing it. Reconsider a shared view when it passes the same typing and save check.
+
+2026-12-17 · **Open on the writing** · Keep the metadata in the document but select the first chapter initially. Use fixed native renders to compare layout changes. Revisit the initial selection if per-document reading positions are saved.

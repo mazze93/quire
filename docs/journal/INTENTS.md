@@ -6,3 +6,4 @@
 | 2026-12-14 | Keep successive keystrokes inline. | Replacing the styled buffer invalidates the insertion point. | outcome: as-stated | Selection-aware styling and regression tests landed. Interactive verification remains open. |
 | 2026-12-14 | Offer an optional append-only manuscript mode. | A separate draft can protect earlier text without altering normal typing. | outcome: as-stated | Added optional draft-and-append mode and tested literal suffix preservation. |
 | 2026-12-16 | Verify delivery of inline typing and append-only writing. | Local and published source agree at d7e4a35. | outcome: diverged | Verification exposed caret drift. Fixed Mac input and repeated the native save check. |
+| 2026-12-17 | Open a usable sample and refine the editor using repeatable native renders. | The signed build and UTF-8 fixture still exist. | outcome: as-stated | Installed a local release and verified native renders. Original link failure remains unexplained. |

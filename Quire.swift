@@ -14,9 +14,14 @@ struct Draft: FileDocument {
     ]
   }
   init(configuration: ReadConfiguration) throws {
-    guard let data = configuration.file.regularFileContents,
-      let source = String(data: data, encoding: .utf8)
-    else { throw CocoaError(.fileReadCorruptFile) }
+    guard let data = configuration.file.regularFileContents else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    guard let source = String(data: data, encoding: .utf8) else {
+      throw Research.Problem(
+        "Quire opens UTF-8 Markdown and plain text. Save a UTF-8 copy of the document and open that copy."
+      )
+    }
     parts = Research.sections(source)
   }
   func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
@@ -29,6 +34,16 @@ struct Draft: FileDocument {
       Desk(draft: file.$document)
         #if os(macOS)
           .frame(minWidth: 760, minHeight: 540)
+          .onAppear {
+            guard ProcessInfo.processInfo.environment["QUIRE_OPEN_PROOF"] == "1",
+              let url = file.fileURL,
+              let original = try? Data(contentsOf: url),
+              original.elementsEqual(Research.join(file.document.parts).utf8)
+            else { return }
+            let message =
+              "Opened UTF-8 manuscript · \(original.count) bytes · \(file.document.parts.count) sections\n"
+            FileHandle.standardOutput.write(Data(message.utf8))
+          }
         #endif
     }
   }
@@ -92,7 +107,7 @@ struct Appearance: View {
           }.disabled(favorite.isEmpty)
         }.buttonStyle(.borderless)
       }
-      Section("Custom CSS • preview and print") {
+      Section("Custom CSS • preview only") {
         TextEditor(text: $p.css).font(.body.monospaced()).frame(minHeight: 110)
       }
     }.formStyle(.grouped)
@@ -109,7 +124,39 @@ struct ExportPDF: FileDocument {
   }
 }
 
+struct QuireToolLabel: LabelStyle {
+  let compact: Bool
+  func makeBody(configuration: Configuration) -> some View {
+    HStack(spacing: 5) {
+      configuration.icon
+      if !compact { configuration.title }
+    }
+  }
+}
 struct Desk: View {
+  init(draft: Binding<Draft>) {
+    _draft = draft
+    let parts = draft.wrappedValue.parts
+    _index = State(initialValue: Research.firstChapter(parts))
+  }
+
+  var firstChapter: Int { Research.firstChapter(draft.parts) }
+  var chapterNumber: Int { position + 1 - firstChapter }
+  var manuscriptName: String {
+    guard firstChapter == 1 else { return "Manuscript" }
+    let field = draft.parts[0].split(whereSeparator: \.isNewline).first { $0.hasPrefix("title: ") }
+    return field.map {
+      String($0.dropFirst(7)).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    } ?? "Manuscript"
+  }
+
+  func go(_ i: Int) {
+    selection = AttributedTextSelection()
+    index = i
+    preview = false
+    column = .detail
+  }
+
   @State private var pdf: ExportPDF?
   @State private var exporting = false
   @Binding var draft: Draft
@@ -287,26 +334,57 @@ struct Desk: View {
     }
   }
   var outline: some View {
-    List {
-      DisclosureGroup("Manuscript", isExpanded: $expanded) {
-        ForEach(draft.parts.indices, id: \.self) { i in
-          Button {
-            selection = AttributedTextSelection()
-            index = i
-            preview = false
-            column = .detail
-          } label: {
-            HStack {
-              Text(String(format: "%02d", i + 1)).font(.caption.monospacedDigit()).foregroundStyle(
-                .secondary)
-              Text(title(i)).lineLimit(2).fontWeight(position == i ? .semibold : .regular)
-              Spacer()
-            }.padding(.vertical, 6).contentShape(Rectangle())
-          }.buttonStyle(.plain).listRowBackground(
-            position == i ? p.tint.opacity(0.18) : Color.clear)
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 9) {
+        Image(systemName: "book.closed.fill").foregroundStyle(p.tint)
+        Text(manuscriptName).font(.system(size: 18, weight: .medium, design: .serif)).lineLimit(2)
+      }.padding(.horizontal, 18).frame(minHeight: 46)
+      Divider()
+      Button {
+        expanded.toggle()
+      } label: {
+        HStack {
+          Text("MANUSCRIPT").tracking(1.5)
+          Spacer()
+          Image(systemName: expanded ? "chevron.down" : "chevron.right")
+        }.font(.system(size: 10, weight: .semibold)).foregroundStyle(p.inkColor.opacity(0.68))
+          .padding(.horizontal, 18).padding(.vertical, 16).contentShape(Rectangle())
+      }.buttonStyle(.plain)
+      ScrollView {
+        if expanded {
+          LazyVStack(spacing: 3) {
+            ForEach(draft.parts.indices, id: \.self) { i in
+              let active = position == i
+              Button {
+                go(i)
+              } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                  if i < firstChapter {
+                    Image(systemName: "slider.horizontal.3").frame(width: 20)
+                  } else {
+                    Text(String(format: "%02d", i + 1 - firstChapter))
+                      .font(.system(size: 11, design: .monospaced)).frame(width: 20)
+                      .foregroundStyle(active ? p.tint : p.inkColor.opacity(0.64))
+                  }
+                  Text(title(i)).font(.system(size: 13, weight: active ? .semibold : .regular))
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                  Spacer(minLength: 0)
+                }.padding(.horizontal, 10).padding(.vertical, 10)
+                  .background(
+                    active ? p.tint.opacity(0.12) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 7)
+                  )
+                  .overlay(alignment: .leading) {
+                    if active { Capsule().fill(p.tint).frame(width: 3).padding(.vertical, 6) }
+                  }
+                  .contentShape(Rectangle())
+              }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+            }
+          }.padding(.horizontal, 9)
         }
-      }
-      Group {
+      }.frame(maxHeight: .infinity)
+      Divider()
+      HStack {
         Button {
           if !text.hasSuffix("\n") { section.wrappedValue += "\n\n" }
           selection = AttributedTextSelection()
@@ -317,59 +395,78 @@ struct Desk: View {
         } label: {
           Label("Add section", systemImage: "plus")
         }
-        Button("Move section up") {
-          selection = AttributedTextSelection()
-          draft.parts.swapAt(position, position - 1)
-          index = position - 1
-        }.disabled(position == 0 || (position == 1 && draft.parts.first?.hasPrefix("# ") == false))
-        Button("Move section down") {
-          selection = AttributedTextSelection()
-          draft.parts.swapAt(position, position + 1)
-          index = position + 1
-        }.disabled(position + 1 >= draft.parts.count || (position == 0 && !text.hasPrefix("# ")))
-        Button("Refresh outline") {
-          selection = AttributedTextSelection()
-          draft.parts = Research.sections(Research.join(draft.parts))
-          index = position
+        Spacer()
+        Menu {
+          Button("Move section up") {
+            selection = AttributedTextSelection()
+            draft.parts.swapAt(position, position - 1)
+            index = position - 1
+          }.disabled(
+            position == 0 || (position == 1 && draft.parts.first?.hasPrefix("# ") == false))
+          Button("Move section down") {
+            selection = AttributedTextSelection()
+            draft.parts.swapAt(position, position + 1)
+            index = position + 1
+          }.disabled(position + 1 >= draft.parts.count || (position == 0 && !text.hasPrefix("# ")))
+          Button("Refresh outline") {
+            selection = AttributedTextSelection()
+            draft.parts = Research.sections(Research.join(draft.parts))
+            index = position
+          }
+        } label: {
+          Image(systemName: "ellipsis.circle").accessibilityLabel("Organize sections")
         }
-      }.disabled(appendOnly)
-    }.navigationTitle("Quire")
+        .menuStyle(.borderlessButton).fixedSize()
+      }.buttonStyle(.plain).foregroundStyle(p.tint).padding(.horizontal, 16).frame(height: 40)
+        .disabled(appendOnly)
+    }.foregroundStyle(p.inkColor)
+      .background(p.inkColor.opacity(0.045).background(p.paperColor))
+      .navigationTitle("Quire")
+      .navigationSplitViewColumnWidth(min: 214, ideal: 254, max: 340)
   }
   var tools: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 20) {
-        Button {
-          format("**", "**")
-        } label: {
-          Image(systemName: "bold")
-        }.help("Bold").keyboardShortcut("b")
-        Button {
-          format("*", "*")
-        } label: {
-          Image(systemName: "italic")
-        }.help("Italic").keyboardShortcut("i")
-        Button("H2") { format("\n## ", "", "Heading") }
-        Button {
-          format("\n- ")
-        } label: {
-          Image(systemName: "list.bullet")
-        }.help("List")
-        Button {
-          format("[", "](https://)")
-        } label: {
-          Image(systemName: "link")
-        }.help("Link")
-        Button {
-          format("\n```swift\n", "\n```\n", "")
-        } label: {
-          Image(systemName: "chevron.left.forwardslash.chevron.right")
-        }.help("Code")
-        Button {
-          append("| Claim | Evidence | Status |\n| --- | --- | --- |\n|  |  |  |")
-        } label: {
-          Image(systemName: "tablecells")
-        }.help("Evidence table")
-        Divider().frame(height: 18)
+    ViewThatFits(in: .horizontal) {
+      toolRow(compact: false)
+      toolRow(compact: true)
+      ScrollView(.horizontal, showsIndicators: false) { toolRow(compact: true) }
+    }.buttonStyle(.plain).padding(.horizontal, 18).frame(height: 46)
+  }
+  func toolRow(compact: Bool) -> some View {
+    HStack(spacing: compact ? 13 : 17) {
+      Button {
+        format("**", "**")
+      } label: {
+        Image(systemName: "bold")
+      }.help("Bold").keyboardShortcut("b")
+      Button {
+        format("*", "*")
+      } label: {
+        Image(systemName: "italic")
+      }.help("Italic").keyboardShortcut("i")
+      Button("H2") { format("\n## ", "", "Heading") }
+      Button {
+        format("\n- ")
+      } label: {
+        Image(systemName: "list.bullet")
+      }.help("List")
+      Button {
+        format("[", "](https://)")
+      } label: {
+        Image(systemName: "link")
+      }.help("Link")
+      Button {
+        format("\n```swift\n", "\n```\n", "")
+      } label: {
+        Image(systemName: "chevron.left.forwardslash.chevron.right")
+      }.help("Code")
+      Button {
+        append("| Claim | Evidence | Status |\n| --- | --- | --- |\n|  |  |  |")
+      } label: {
+        Image(systemName: "tablecells")
+      }.help("Evidence table")
+      Divider().frame(height: 18)
+      Spacer(minLength: 1)
+      Group {
         Menu {
           Button("Import evidence tables") {
             checkHash = ""
@@ -388,11 +485,19 @@ struct Desk: View {
         } label: {
           Label("Evidence", systemImage: "paperclip")
         }.fixedSize()
-        Button(sourceMode ? "Style" : "Source") {
+        Button {
           sourceMode.toggle()
           style()
-        }
-        Button("Inspect code") { inspect() }.disabled(busy)
+        } label: {
+          Label(
+            sourceMode ? "Style" : "Source",
+            systemImage: sourceMode ? "textformat" : "text.alignleft")
+        }.help("Toggle source")
+        Button {
+          inspect()
+        } label: {
+          Label("Inspect code", systemImage: "terminal")
+        }.help("Inspect code").disabled(busy)
         Menu {
           Button("Identify claims that need sources") {
             review(
@@ -405,9 +510,10 @@ struct Desk: View {
         } label: {
           Label("Review", systemImage: "sparkles")
         }.fixedSize().disabled(busy)
-        if busy { ProgressView().controlSize(.small) }
-      }.padding(.horizontal, 22).padding(.vertical, 12)
-    }.buttonStyle(.plain)
+      }.foregroundStyle(p.tint)
+      if busy { ProgressView().controlSize(.small) }
+    }.labelStyle(QuireToolLabel(compact: compact))
+      .font(.system(size: 13, weight: .medium))
   }
   private func jumpToEnd() {
     index = draft.parts.lastIndex(where: { !$0.isEmpty }) ?? 0
@@ -486,10 +592,19 @@ struct Desk: View {
       } else {
         tools
         Divider()
+        HStack(spacing: 12) {
+          Text(
+            chapterNumber == 0 ? "REPORT SETTINGS" : String(format: "CHAPTER  %02d", chapterNumber)
+          )
+          .font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1.5)
+          Rectangle().frame(height: 1).opacity(0.28)
+          Image(systemName: "leaf").font(.caption)
+        }.foregroundStyle(p.tint).padding(.horizontal, 35).frame(maxWidth: 750)
+          .padding(.top, 34).padding(.bottom, 18)
         #if os(macOS)
           ManuscriptView(text: section, range: $macRange, palette: p, plain: sourceMode)
             .id(position)
-            .padding(.horizontal, 22).padding(.vertical, 18).frame(maxWidth: 860)
+            .padding(.horizontal, 30).padding(.bottom, 12).frame(maxWidth: 750)
             .frame(maxWidth: .infinity)
         #else
           TextEditor(
@@ -514,19 +629,36 @@ struct Desk: View {
           .onChange(of: p) { style() }
           .id(position).font(.custom(p.font, size: p.size)).lineSpacing(p.leading)
           .scrollContentBackground(.hidden).autocorrectionDisabled()
-          .padding(.horizontal, 22).padding(.vertical, 18).frame(maxWidth: 860)
+          .padding(.horizontal, 30).padding(.bottom, 12).frame(maxWidth: 750)
           .frame(maxWidth: .infinity)
         #endif
         Divider()
         HStack {
           Text("\(text.split(whereSeparator: \.isWhitespace).count) words").monospacedDigit()
           Spacer()
-          Text(targeted ? "Release to add evidence" : "Drop CSV, TSV or a source file")
-        }.font(.caption).opacity(0.76).padding(14)
+          if targeted {
+            Text("Release to add evidence")
+          } else {
+            Button {
+              go(position - 1)
+            } label: {
+              Image(systemName: "chevron.left")
+            }.disabled(position == 0).accessibilityLabel("Previous section")
+            Text(
+              chapterNumber == 0
+                ? "Settings" : "\(chapterNumber) / \(draft.parts.count-firstChapter)"
+            ).monospacedDigit()
+            Button {
+              go(position + 1)
+            } label: {
+              Image(systemName: "chevron.right")
+            }.disabled(position + 1 >= draft.parts.count).accessibilityLabel("Next section")
+          }
+        }.buttonStyle(.plain).font(.caption).opacity(0.8).padding(.horizontal, 22).frame(height: 40)
       }
     }
     .background(p.paperColor).foregroundStyle(p.inkColor)
-    .preferredColorScheme(p.paperColor == Palette.styles[1].paperColor ? .dark : nil)
+    .preferredColorScheme(p.darkPaper ? .dark : .light)
     .overlay {
       if targeted {
         RoundedRectangle(cornerRadius: 12).stroke(p.tint, lineWidth: 3).allowsHitTesting(false)
@@ -638,6 +770,7 @@ struct Desk: View {
     } detail: {
       detail
     }
+    .tint(p.tint)
     .onAppear { if let saved = try? JSONDecoder().decode(Palette.self, from: design) { p = saved } }
     .onAppear {
       if let saved = try? JSONDecoder().decode(Palette.self, from: printDesign) {
@@ -789,6 +922,30 @@ struct Reader {
           styled.enumerateAttributes(in: NSRange(location: 0, length: styled.length)) {
             attributes, span, _ in
             storage.addAttributes(attributes, range: span)
+          }
+          let string = view.string as NSString
+          var fence = ""
+          string.enumerateSubstrings(
+            in: NSRange(location: 0, length: string.length), options: .byLines
+          ) { line, span, _, _ in
+            guard let line else { return }
+            if Research.fenceBoundary(line, &fence) || !fence.isEmpty || line.hasPrefix("|") {
+              storage.addAttribute(
+                .font, value: NSFont.monospacedSystemFont(ofSize: p.size * 0.85, weight: .regular),
+                range: span)
+            } else if line.hasPrefix("# ") || line.hasPrefix("## ") || line.hasPrefix("### ") {
+              let n = line.prefix(while: { $0 == "#" }).count
+              let font =
+                NSFont(name: p.font, size: p.size * (n == 1 ? 1.85 : 1.25))
+                ?? NSFont.boldSystemFont(ofSize: p.size * 1.5)
+              storage.addAttributes(
+                [.font: font, .foregroundColor: NSColor(p.inkColor)], range: span)
+              storage.addAttributes(
+                [
+                  .font: NSFont.monospacedSystemFont(ofSize: p.size * 0.8, weight: .regular),
+                  .foregroundColor: NSColor(p.tint),
+                ], range: NSRange(location: span.location, length: n))
+            }
           }
         }
         storage.endEditing()

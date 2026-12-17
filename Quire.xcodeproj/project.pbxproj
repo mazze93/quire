@@ -5,10 +5,13 @@ objectVersion = 56;
 objects = {
 A1 = {isa = PBXProject; buildConfigurationList = A2; compatibilityVersion = "Xcode 14.0"; mainGroup = A3; targets = (A4,); };
 A2 = {isa = XCConfigurationList; buildConfigurations = (B1,B2,); defaultConfigurationName = Release; };
-A3 = {isa = PBXGroup; children = (C1,C2,C3,C4,C5,C6,); sourceTree = "<group>"; };
-A4 = {isa = PBXNativeTarget; buildConfigurationList = A5; buildPhases = (A6,); name = Quire; productReference = C3; productType = "com.apple.product-type.application"; };
+A3 = {isa = PBXGroup; children = (C1,C2,C3,C4,C5,C6,C7,); sourceTree = "<group>"; };
+A4 = {isa = PBXNativeTarget; buildConfigurationList = A5; buildPhases = (A6,A7,); name = Quire; productReference = C3; productType = "com.apple.product-type.application"; };
 A5 = {isa = XCConfigurationList; buildConfigurations = (B3,B4,); defaultConfigurationName = Release; };
 A6 = {isa = PBXSourcesBuildPhase; files = (D1,D2,); };
+A7 = {isa = PBXResourcesBuildPhase; files = (D3,); };
+C7 = {isa = PBXFileReference; path = Quire.icns; sourceTree = "<group>"; lastKnownFileType = image.icns; };
+D3 = {isa = PBXBuildFile; fileRef = C7; platformFilter = macos; };
 C1 = {isa = PBXFileReference; path = Quire.swift; sourceTree = "<group>"; lastKnownFileType = sourcecode.swift; };
 C2 = {isa = PBXFileReference; path = Research.swift; sourceTree = "<group>"; lastKnownFileType = sourcecode.swift; };
 C3 = {isa = PBXFileReference; path = Quire.app; sourceTree = BUILT_PRODUCTS_DIR; explicitFileType = wrapper.application; };
@@ -19,6 +22,6 @@ D1 = {isa = PBXBuildFile; fileRef = C1; };
 D2 = {isa = PBXBuildFile; fileRef = C2; };
 B1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
 B2 = {isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
-B3 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_NAME = Quire; PRODUCT_BUNDLE_IDENTIFIER = com.mazzeleczzare.Quire; INFOPLIST_FILE = Info.plist; SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator"; SDKROOT = auto; MACOSX_DEPLOYMENT_TARGET = 26.0; IPHONEOS_DEPLOYMENT_TARGET = 26.0; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; }; };
-B4 = {isa = XCBuildConfiguration; name = Release; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_NAME = Quire; PRODUCT_BUNDLE_IDENTIFIER = com.mazzeleczzare.Quire; INFOPLIST_FILE = Info.plist; SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator"; SDKROOT = auto; MACOSX_DEPLOYMENT_TARGET = 26.0; IPHONEOS_DEPLOYMENT_TARGET = 26.0; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; }; };
+B3 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_NAME = Quire; PRODUCT_BUNDLE_IDENTIFIER = com.mazzeleczzare.Quire; INFOPLIST_FILE = Info.plist; "QUIRE_ICON[sdk=macosx*]" = Quire.icns; SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator"; SDKROOT = auto; MACOSX_DEPLOYMENT_TARGET = 26.0; IPHONEOS_DEPLOYMENT_TARGET = 26.0; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; }; };
+B4 = {isa = XCBuildConfiguration; name = Release; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_NAME = Quire; PRODUCT_BUNDLE_IDENTIFIER = com.mazzeleczzare.Quire; INFOPLIST_FILE = Info.plist; "QUIRE_ICON[sdk=macosx*]" = Quire.icns; SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator"; SDKROOT = auto; MACOSX_DEPLOYMENT_TARGET = 26.0; IPHONEOS_DEPLOYMENT_TARGET = 26.0; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; }; };
 }; rootObject = A1; }

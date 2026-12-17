@@ -53,3 +53,10 @@ On 16 December 2026 we ran the Mac app against a copy of the teaching case. The 
 The Mac editor now lets AppKit own the selection. A fresh trial produced xyzClosure. Undo removed z. Replacing xy in source mode produced abcClosure. We then pasted Tail test into Append Only, pressed Command-Return and saved. The resulting bytes matched the original with exactly those two changes.
 
 An earlier disposable copy contained an unexplained bold placeholder. The clean run did not reproduce it. The simulator build passed. Interactive iOS testing remains open.
+# What a writer sees first
+
+On 17 December 2026 the Class Closure sample opened on the report settings. At 760 points wide the outline broke single words across lines. Both movement commands displayed the same truncated text.
+
+The editor now opens on the first chapter when a document has front matter. A separate settings row keeps the metadata accessible. The outline and manuscript share horizontal rules. At narrow widths the research tools retain their icons.
+
+We rendered the native content view twice at two widths and in two palettes. All three image pairs matched byte for byte on the same Mac. The installed release reported a matching 1,464-byte document with ten sections. Window automation failed to start, so the original link failure remains unexplained.

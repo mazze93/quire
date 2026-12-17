@@ -265,6 +265,13 @@ struct Palette: Codable, Hashable {
       red: Double((n >> 16) & 255) / 255, green: Double((n >> 8) & 255) / 255,
       blue: Double(n & 255) / 255)
   }
+  var darkPaper: Bool {
+    let rgb = Int(paper.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0
+    let red = (rgb >> 16) & 255
+    let green = (rgb >> 8) & 255
+    let blue = rgb & 255
+    return red * 299 + green * 587 + blue * 114 < 128000
+  }
   var paperColor: Color { color(paper) }
   var inkColor: Color { color(ink) }
   var tint: Color { color(accent) }
@@ -623,5 +630,15 @@ extension Research {
     result.removeSubrange((last + 1)..<result.count)
     result[last].append(contentsOf: suffix)
     return result
+  }
+}
+
+extension Research {
+  static func firstChapter(_ parts: [String]) -> Int {
+    guard parts.count > 1, let first = parts.first,
+      first.hasPrefix("---\n") || first.hasPrefix("---\r\n"),
+      parts[1].hasPrefix("# ")
+    else { return 0 }
+    return 1
   }
 }

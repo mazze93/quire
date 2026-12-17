@@ -1,6 +1,6 @@
 # Checkpoint
 
-Last updated 2026-12-16
+Last updated 2026-12-17
 
 - [x] 00 Preserve prototype and record scope
 - [x] 01 Make the journal reproducible and inspectable
