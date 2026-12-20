@@ -4,6 +4,43 @@ import SwiftUI
 @main struct Tests {
   static func main() throws {
     tryTypingInline()
+    let lesson = History.lesson
+    let example = URL(fileURLWithPath: "Examples/ClassClosure/readers.csv")
+    let exampleDigest = try Research.fingerprint(example)
+    precondition(Research.receipts(lesson.entries[3].source) == [exampleDigest])
+    let missing = lesson.replay(to: 3, omitting: 1)
+    precondition(History.missingSources(missing.source) == ["[^source-example]"])
+    precondition(History.missingSources(lesson.entries[3].source).isEmpty)
+    precondition(History.missingSources("~~~\n[^source-example]\n~~~").isEmpty)
+    let alternate = lesson.replay(to: 3, omitting: 2)
+    precondition(
+      alternate.source.contains("Agreement establishes") && alternate.source.contains("chapters.[^")
+        && alternate.blocked == nil)
+    precondition(lesson.replay(to: 1, omitting: 2).source == lesson.entries[1].source)
+    let changes = History(
+      entries: ["a\r\nb\n", "A\r\nb\n", "A\r\nc\n", "B\r\nc\n"].map {
+        History.Entry(decision: "Change", source: $0)
+      })
+    let conflict = changes.replay(to: 3, omitting: 1)
+    precondition(conflict.blocked == 3 && conflict.source == "a\r\nc\n")
+    let shifted = History(
+      entries: ["a\nb\n", "a\nX\nb\n", "a\nX\nB\n"].map {
+        History.Entry(decision: "Insert", source: $0)
+      })
+    precondition(shifted.replay(to: 2, omitting: 1).source == "a\nB\n")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      .appendingPathComponent("history.json")
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    var saved = History()
+    var stale = saved
+    try saved.save(lesson.entries[0], to: url)
+    do {
+      try stale.save(lesson.entries[1], to: url)
+      preconditionFailure("Lost update")
+    } catch is Research.Problem {}
+    let loaded = try History.read(url)
+    precondition(loaded.entries.first?.digest == lesson.entries[0].digest)
+    print("History round trip, stale writer, independent replay and conflicts passed")
     let cells = [["Name", "Count"], ["a|b\nc", "2"], ["&#124;<br>", ""]]
     let pipes = Research.table(cells)
     let fixtures = "~~~\n" + pipes + "\n~~~\n" + pipes + "\n\n" + pipes

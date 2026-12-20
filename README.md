@@ -17,7 +17,7 @@ Local prototype for macOS 26 and iOS/iPadOS 26 or later. Open Quire.xcodeproj in
 
 ## Trace a claim
 
-Select prose, then choose Evidence → Cite file for selection. Add an optional row number and choose a source. The resulting footnote records its whole-file digest. Use Inspect receipts to compare another copy. A match confirms byte identity alone. Row references are manual. Keep private source names and data out of public manuscripts.
+Select prose, then choose Evidence → Cite file for selection. Add an optional row number and choose a source. The resulting footnote records its whole-file digest. Use Evidence → History & receipts to compare another copy. A match confirms byte identity alone. Row references are manual. Keep private source names and data out of public manuscripts.
 
 ## Check the build
 
@@ -54,3 +54,11 @@ This is a per-window editing aid. It does not change the Markdown file format or
 Run `scripts/check-visual.sh` on macOS to draw the actual document view twice and compare PNG digests. It exercises Folio at 1080 × 700 and 760 × 540 and Tessera at 1080 × 700. The window chrome is excluded. The same OS, fonts and appearance settings are required for pixel comparisons. Run `scripts/visual.sh 08c9585` for the original layout. Results stay in `.build/visual`. To regenerate the Mac icon run `mkdir -p .build/Quire.iconset && swift scripts/Icon.swift && iconutil -c icns .build/Quire.iconset -o Quire.icns`.
 
 For local launch checks, set QUIRE_OPEN_PROOF=1 in the launched process and capture standard output. When a document view appears, Quire prints the byte and section counts if the decoded document matches the file on disk. Restored windows may also produce counts.
+
+## Replay a decision
+
+Choose Evidence → History & receipts → Try example. Select step 03, choose Omit this edit and advance to 04. The earlier conclusion survives alongside the later citation. Restore the reading, omit 02 and advance to 04 to see a missing source warning. Expand Evidence and use the dots to visit recorded steps. Compare the example with [readers.csv](Examples/ClassClosure/readers.csv).
+
+For a saved document, name a baseline before editing. Return after one change, explain why you made it and save another checkpoint. The inspector compares the whole manuscript. Each checkpoint stores a full plaintext snapshot in Application Support/Quire/History under a hash of the standardized file path. Deleted passages remain in those snapshots. Moving a file starts a separate history and reusing a path can surface older snapshots. Keep this in mind on shared devices. The Markdown file carries no checkpoint archive.
+
+Replay omits one checkpoint at a time. A change spans every line between the common prefix and suffix. Later edits that touch that span may stop replay even if a human could resolve them. An alternate reading never changes the document. Quire checks missing source footnote definitions, but cannot tell whether the remaining prose is true.

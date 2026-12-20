@@ -16,3 +16,4 @@ if [[ $rev == work ]]; then flags=(-D VISUAL_TABLES); fi
 swiftc ${flags[@]+"${flags[@]}"} "$out/Quire.swift" "$out/Research.swift" scripts/Visual.swift -o "$out/render"
 "$out/render" "$out/$rev"
 if [[ $rev == work ]]; then "$out/render" "$out/work-tables" --tables; fi
+if [[ $rev == work ]]; then "$out/render" "$out/work-history" --history; fi

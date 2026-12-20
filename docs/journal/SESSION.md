@@ -67,3 +67,12 @@ On 19 December 2026 we opened Measurements in the Class Closure teaching case. T
 View tables places a live proof under the source. Numeric columns align right, and a small caption reports the dimensions. Closing the panel leaves the editor in place. The proof reads complete Quire pipe tables and skips fenced examples. PDF layout is unchanged.
 
 We compared two native renders of each of six views on one Mac. The three prose pairs and three table pairs matched byte for byte. Tests covered encoded punctuation, line breaks, empty cells, incomplete rows and multiple tables. Both platform builds passed. A local Mac release opened a 1,464-byte copy with ten sections. Physical device interaction and performance with large imports remain open.
+# What if the qualification disappeared?
+
+The Class Closure example now records four teaching steps. At step three the writer qualifies the conclusion. At step four the writer cites the observation. Omit the qualification and the citation survives. The reader can still compare the CSV byte for byte, even though the conclusion overstates the evidence.
+
+Omitting the earlier receipt produces a different result. The citation loses its definition. Quire warns about that missing link. When a later change touches an omitted span, replay stops before that change.
+
+On 19 December 2026 we tested independent changes, offsets, mixed line endings, overlapping edits, stale writers and a saved history round trip. The example digest matched the CSV. Nine pairs of native Mac renders matched. Mac and iOS Simulator builds passed. A separate Mac release opened a copy of the teaching document. Full device interaction remains unverified.
+
+The source timeline borrows a question from Agelace. Where else does this appear? Rustpress suggests another question for a future edition. Which reading was sealed and which was actually published?

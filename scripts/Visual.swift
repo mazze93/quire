@@ -22,8 +22,17 @@ import SwiftUI
       #else
         let desk = Desk(draft: .constant(draft))
       #endif
+      var content = AnyView(desk)
+      #if VISUAL_TABLES
+        if CommandLine.arguments.contains("--history") {
+          content = AnyView(
+            HistoryInspector(
+              source: source, document: nil, p: Palette.styles[theme],
+              compare: { _ in }, example: true, cursor: 3, skip: 2, reveal: width > 760))
+        }
+      #endif
       let host = NSHostingView(
-        rootView: desk.defaultAppStorage(suite).transaction {
+        rootView: content.defaultAppStorage(suite).transaction {
           $0.animation = nil
         })
       let rect = NSRect(x: 0, y: 0, width: width, height: height)

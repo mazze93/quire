@@ -8,6 +8,7 @@ Last updated 2026-12-19
 - [x] 03 Record initial print and model comparisons
 - [x] 03c Preserve inline typing in the selection model. Verify actual keystrokes under 04.
 - [x] 03d Add an optional chapter table proof and deterministic native fixtures.
+- [x] 03e Replay named checkpoints and inspect alternate readings and source history.
 - [ ] 04 Verify selection, undo, attachment picker and export on devices. Improve table layout and subsection navigation. Benchmark retrieval independently.
 
 ## To resume

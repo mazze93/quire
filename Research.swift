@@ -679,3 +679,158 @@ extension Research {
     return 1
   }
 }
+
+// Checkpoints are explicit. The manuscript remains ordinary Markdown.
+struct History: Codable {
+  struct Entry: Codable {
+    let decision: String
+    let source: String
+    var digest: String { History.digest(source) }
+  }
+  var entries: [Entry] = []
+  static func digest(_ value: String) -> String {
+    SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+  }
+
+  static func location(_ document: URL) throws -> URL {
+    let base = try FileManager.default.url(
+      for: .applicationSupportDirectory, in: .userDomainMask,
+      appropriateFor: nil, create: true)
+    return base.appendingPathComponent("Quire/History")
+      .appendingPathComponent(digest(document.standardizedFileURL.path) + ".json")
+  }
+  static func read(_ url: URL) throws -> History {
+    do { return try JSONDecoder().decode(History.self, from: Data(contentsOf: url)) } catch let
+      error as CocoaError where error.code == .fileReadNoSuchFile
+    { return History() }
+  }
+  mutating func save(_ entry: Entry, to url: URL) throws {
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(),
+      withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    var next = self
+    next.entries.append(entry)
+    try NSFileCoordinator().coordinateHistory(url) { target in
+      guard try encoder.encode(History.read(target)) == encoder.encode(self) else {
+        throw Research.Problem("History changed. Reopen the inspector before saving.")
+      }
+      try encoder.encode(next).write(to: target, options: .atomic)
+    }
+    self = next
+  }
+
+  static func lines(_ source: String) -> [String] {
+    source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).compactMap {
+      let end = $0.endIndex
+      if end < source.endIndex { return String($0) + String(source[end]) }
+      return $0.isEmpty ? nil : String($0)
+    }
+  }
+
+  // One contiguous replacement per checkpoint. Keep the original line terminators.
+  struct Patch {
+    let start: Int
+    let before: [String]
+    let after: [String]
+    init(_ old: String, _ new: String) {
+      let a = History.lines(old)
+      let b = History.lines(new)
+      var i = 0
+      var j = 0
+      while i < min(a.count, b.count) && a[i].utf8.elementsEqual(b[i].utf8) { i += 1 }
+      while j < min(a.count, b.count) - i
+        && a[a.count - j - 1].utf8.elementsEqual(b[b.count - j - 1].utf8)
+      { j += 1 }
+      start = i
+      before = Array(a[i..<(a.count - j)])
+      after = Array(b[i..<(b.count - j)])
+    }
+  }
+  struct Reading {
+    let source: String
+    let blocked: Int?
+  }
+
+  // Project subsequent edits onto the surviving lines. Never guess across the omitted span.
+  func replay(to end: Int, omitting skip: Int?) -> Reading {
+    guard let skip, skip > 0, skip <= end else {
+      return Reading(source: entries[end].source, blocked: nil)
+    }
+    var alternate = History.lines(entries[skip - 1].source)
+    let omitted = Patch(entries[skip - 1].source, entries[skip].source)
+    var boundary = omitted.start
+    let delta = omitted.before.count - omitted.after.count
+    for i in (skip + 1)..<(end + 1) {
+      let edit = Patch(entries[i - 1].source, entries[i].source)
+      let limit = edit.start + edit.before.count
+      let at: Int
+      if limit <= boundary && edit.start < boundary {
+        at = edit.start
+        boundary += edit.after.count - edit.before.count
+      } else if edit.start >= boundary + omitted.after.count
+        && !(edit.before.isEmpty && edit.start == boundary && omitted.after.isEmpty)
+      {
+        at = edit.start + delta
+      } else {
+        return Reading(source: alternate.joined(), blocked: i)
+      }
+      guard at >= 0, at + edit.before.count <= alternate.count,
+        alternate[at..<(at + edit.before.count)].joined().utf8.elementsEqual(
+          edit.before.joined().utf8)
+      else {
+        return Reading(source: alternate.joined(), blocked: i)
+      }
+      alternate.replaceSubrange(at..<(at + edit.before.count), with: edit.after)
+    }
+    return Reading(source: alternate.joined(), blocked: nil)
+  }
+
+  static func missingSources(_ source: String) -> [String] {
+    var fence = ""
+    var cited = Set<String>()
+    var defined = Set<String>()
+    for line in source.split(whereSeparator: \.isNewline) {
+      if Research.fenceBoundary(String(line), &fence) || !fence.isEmpty { continue }
+      for match in line.matches(of: #/\[\^source-[A-Za-z0-9-]+\]/#) {
+        let key = String(match.output)
+        if match.range.lowerBound == line.startIndex && line.hasPrefix(key + ":") {
+          defined.insert(key)
+        } else {
+          cited.insert(key)
+        }
+      }
+    }
+    return cited.subtracting(defined).sorted()
+  }
+
+  static var lesson: History {
+    let counts = "Reader,Count\nIndex,2\nPreview,2\n"
+    let a =
+      "# Class Closure\n\nBoth readers report two chapters.\n\nAgreement establishes accuracy.\n"
+    let b = a + "\n[^source-example]: readers.csv · rows 2–3 · SHA-256 " + digest(counts) + "\n"
+    let c = b.replacingOccurrences(
+      of: "Agreement establishes accuracy.",
+      with: "Agreement alone cannot establish accuracy.")
+    let d = c.replacingOccurrences(of: "two chapters.", with: "two chapters.[^source-example]")
+    return History(entries: [
+      Entry(decision: "First reading", source: a),
+      Entry(decision: "Record the two counts", source: b),
+      Entry(decision: "Qualify the conclusion", source: c),
+      Entry(decision: "Cite the observation", source: d),
+    ])
+  }
+}
+
+extension NSFileCoordinator {
+  fileprivate func coordinateHistory(_ url: URL, action: (URL) throws -> Void) throws {
+    var error: NSError?
+    var failure: Error?
+    coordinate(writingItemAt: url, options: [], error: &error) { target in
+      do { try action(target) } catch { failure = error }
+    }
+    if let error { throw error }
+    if let failure { throw failure }
+  }
+}

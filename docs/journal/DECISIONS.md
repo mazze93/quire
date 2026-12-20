@@ -19,3 +19,5 @@
 2026-12-17 · **Open on the writing** · Keep the metadata in the document but select the first chapter initially. Use fixed native renders to compare layout changes. Revisit the initial selection if per-document reading positions are saved.
 
 2026-12-19 · **Keep table proofs separate from text input** · Preserve the native editor and its selection while allowing a live reading of the chapter’s tables. Hide the panel to reclaim space. Revisit inline cells after selection and undo tests on both platforms.
+
+2026-12-19 · **Save decisions deliberately** · Use opt-in local snapshots so the writer chooses what to retain and supplies the reason. Keep alternate readings read-only. Stop at overlapping line spans. Revisit path identity, deletion controls and multi-span replay before relying on long-lived archives. The manuscript can be opened independently of the history.
