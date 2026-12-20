@@ -133,11 +133,65 @@ struct QuireToolLabel: LabelStyle {
     }
   }
 }
+struct TableProof: View {
+  let tables: [[[String]]]
+  let palette: Palette
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 24) {
+        ForEach(tables.indices, id: \.self) { i in
+          let rows = tables[i]
+          let numeric = rows[0].indices.map { column in
+            rows.count > 1
+              && rows.dropFirst().allSatisfy {
+                let value = $0[column]
+                return value.isEmpty || Double(value)?.isFinite == true
+              } && rows.dropFirst().contains { !$0[column].isEmpty }
+          }
+          HStack {
+            Text(String(format: "TABLE  %02d", i + 1)).tracking(1.4).foregroundStyle(palette.tint)
+            Spacer()
+            Text(
+              "\(rows.count - 1) \(rows.count == 2 ? "row" : "rows")  ×  \(rows[0].count) \(rows[0].count == 1 ? "column" : "columns")"
+            ).opacity(0.75)
+          }.font(.system(size: 11, weight: .medium, design: .monospaced))
+            .padding(.bottom, -12)
+          ScrollView(.horizontal) {
+            LazyVStack(spacing: 0) {
+              ForEach(rows.indices, id: \.self) { r in
+                HStack(alignment: .top, spacing: 0) {
+                  ForEach(rows[r].indices, id: \.self) { c in
+                    Text(verbatim: rows[r][c])
+                      .font(.system(size: 14, weight: r == 0 ? .semibold : .regular))
+                      .monospacedDigit().textSelection(.enabled)
+                      .fixedSize(horizontal: false, vertical: true)
+                      .padding(.horizontal, 12).padding(.vertical, 9)
+                      .frame(
+                        minWidth: 126, maxWidth: .infinity,
+                        alignment: numeric[c] ? .trailing : .leading)
+                  }
+                }
+                .background(palette.tint.opacity(r == 0 ? 0.11 : r % 2 == 0 ? 0.035 : 0))
+                Rectangle().fill(palette.tint.opacity(r == 0 ? 0.7 : 0.22)).frame(height: 1)
+              }
+            }.containerRelativeFrame(.horizontal) { length, _ in
+              max(length, CGFloat(rows[0].count) * 126)
+            }
+          }
+        }
+      }.padding(.vertical, 16).padding(.horizontal, 35)
+    }.background(palette.tint.opacity(0.025))
+  }
+}
+
 struct Desk: View {
-  init(draft: Binding<Draft>) {
+  @State private var showTables = false
+  init(draft: Binding<Draft>, initialSection: Int? = nil, tablesVisible: Bool = false) {
     _draft = draft
     let parts = draft.wrappedValue.parts
-    _index = State(initialValue: Research.firstChapter(parts))
+    _index = State(initialValue: initialSection ?? Research.firstChapter(parts))
+    _showTables = State(initialValue: tablesVisible)
   }
 
   var firstChapter: Int { Research.firstChapter(draft.parts) }
@@ -154,6 +208,7 @@ struct Desk: View {
     selection = AttributedTextSelection()
     index = i
     preview = false
+    showTables = false
     column = .detail
   }
 
@@ -598,7 +653,18 @@ struct Desk: View {
           )
           .font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1.5)
           Rectangle().frame(height: 1).opacity(0.28)
-          Image(systemName: "leaf").font(.caption)
+          if (text.hasPrefix("|") || text.contains("\n|") || text.contains("\r\n|"))
+            && chapterNumber > 0 || showTables
+          {
+            Button {
+              showTables.toggle()
+            } label: {
+              Label(showTables ? "Hide tables" : "View tables", systemImage: "tablecells")
+                .fixedSize()
+            }.buttonStyle(.plain).font(.caption.weight(.medium))
+          } else {
+            Image(systemName: "leaf").font(.caption)
+          }
         }.foregroundStyle(p.tint).padding(.horizontal, 35).frame(maxWidth: 750)
           .padding(.top, 34).padding(.bottom, 18)
         #if os(macOS)
@@ -632,6 +698,16 @@ struct Desk: View {
           .padding(.horizontal, 30).padding(.bottom, 12).frame(maxWidth: 750)
           .frame(maxWidth: .infinity)
         #endif
+        if showTables {
+          let tables = Research.tableProofs(text)
+          Divider()
+          if tables.isEmpty {
+            Text("Use a header, a | --- | divider and equal columns.")
+              .font(.caption).padding()
+          } else {
+            TableProof(tables: tables, palette: p).frame(maxWidth: 750, maxHeight: 224)
+          }
+        }
         Divider()
         HStack {
           Text("\(text.split(whereSeparator: \.isWhitespace).count) words").monospacedDigit()

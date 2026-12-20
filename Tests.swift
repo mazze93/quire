@@ -4,6 +4,12 @@ import SwiftUI
 @main struct Tests {
   static func main() throws {
     tryTypingInline()
+    let cells = [["Name", "Count"], ["a|b\nc", "2"], ["&#124;<br>", ""]]
+    let pipes = Research.table(cells)
+    let fixtures = "~~~\n" + pipes + "\n~~~\n" + pipes + "\n\n" + pipes
+    precondition(Research.tableProofs(fixtures) == [cells, cells])
+    precondition(Research.tableProofs(pipes + "\n| incomplete |").isEmpty)
+    precondition(Research.tableProofs("| prose |\n| more |").isEmpty)
     for initial in [[""], ["a", ""], ["a", "b"], ["first\r\n", "👩🏽‍🔬"], ["A\n", "Cafe\u{301}\n"]] {
       var parts = initial
       for suffix in ["", " more", "\n", "two\nlines", "👩🏽‍🔬", "\u{301}"] {

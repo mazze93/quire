@@ -60,3 +60,10 @@ On 17 December 2026 the Class Closure sample opened on the report settings. At 7
 The editor now opens on the first chapter when a document has front matter. A separate settings row keeps the metadata accessible. The outline and manuscript share horizontal rules. At narrow widths the research tools retain their icons.
 
 We rendered the native content view twice at two widths and in two palettes. All three image pairs matched byte for byte on the same Mac. The installed release reported a matching 1,464-byte document with ten sections. Window automation failed to start, so the original link failure remains unexplained.
+# Reading the measurements
+
+On 19 December 2026 we opened Measurements in the Class Closure teaching case. The two counts belong in a single column. In the Markdown source they sit at different horizontal positions because the reader names have different lengths.
+
+View tables places a live proof under the source. Numeric columns align right, and a small caption reports the dimensions. Closing the panel leaves the editor in place. The proof reads complete Quire pipe tables and skips fenced examples. PDF layout is unchanged.
+
+We compared two native renders of each of six views on one Mac. The three prose pairs and three table pairs matched byte for byte. Tests covered encoded punctuation, line breaks, empty cells, incomplete rows and multiple tables. Both platform builds passed. A local Mac release opened a 1,464-byte copy with ten sections. Physical device interaction and performance with large imports remain open.

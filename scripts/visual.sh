@@ -11,5 +11,8 @@ else
   git show "$rev:Research.swift" > "$out/Research.swift"
 fi
 sed -i '' 's/@main struct Quire/struct Quire/' "$out/Quire.swift"
-swiftc "$out/Quire.swift" "$out/Research.swift" scripts/Visual.swift -o "$out/render"
+flags=()
+if [[ $rev == work ]]; then flags=(-D VISUAL_TABLES); fi
+swiftc ${flags[@]+"${flags[@]}"} "$out/Quire.swift" "$out/Research.swift" scripts/Visual.swift -o "$out/render"
 "$out/render" "$out/$rev"
+if [[ $rev == work ]]; then "$out/render" "$out/work-tables" --tables; fi

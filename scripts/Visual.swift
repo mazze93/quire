@@ -13,8 +13,17 @@ import SwiftUI
       app.appearance = NSAppearance(named: theme == 0 ? .aqua : .darkAqua)
       var draft = Draft()
       draft.parts = Research.sections(source)
+      #if VISUAL_TABLES
+        let proof = CommandLine.arguments.contains("--tables")
+        let measurements = draft.parts.firstIndex { $0.hasPrefix("# Measurements") }!
+        let desk = Desk(
+          draft: .constant(draft), initialSection: proof ? measurements : nil,
+          tablesVisible: proof)
+      #else
+        let desk = Desk(draft: .constant(draft))
+      #endif
       let host = NSHostingView(
-        rootView: Desk(draft: .constant(draft)).defaultAppStorage(suite).transaction {
+        rootView: desk.defaultAppStorage(suite).transaction {
           $0.animation = nil
         })
       let rect = NSRect(x: 0, y: 0, width: width, height: height)

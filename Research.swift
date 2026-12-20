@@ -107,6 +107,43 @@ enum Research {
     return result
   }
 
+  // Recognize the pipe format emitted by table(). Never rewrite the manuscript.
+  static func tableProofs(_ source: String) -> [[[String]]] {
+    var fence = ""
+    var tables = [[[String]]]()
+    var rows = [[String]]()
+    func finish() {
+      defer { rows.removeAll(keepingCapacity: true) }
+      guard rows.count >= 2, rows.allSatisfy({ $0.count == rows[0].count }),
+        rows[1].allSatisfy({ $0.wholeMatch(of: #/:?-{3,}:?/#) != nil })
+      else { return }
+      rows.remove(at: 1)
+      tables.append(rows)
+    }
+    for raw in source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+      let line = String(raw).trimmingCharacters(in: .whitespaces)
+      guard !fenceBoundary(line, &fence), fence.isEmpty, line.hasPrefix("|"),
+        line.hasSuffix("|"), line.count >= 2
+      else {
+        finish()
+        continue
+      }
+      rows.append(
+        line.dropFirst().dropLast().split(separator: "|", omittingEmptySubsequences: false)
+          .map { cell in
+            var value = cell.trimmingCharacters(in: .whitespaces)
+              .replacingOccurrences(of: "<br>", with: "\n")
+            // Decode Quire escapes once, with ampersand last.
+            for c in "\\|`*_[]<>!~&" {
+              value = value.replacingOccurrences(of: "&#\(c.asciiValue!);", with: String(c))
+            }
+            return value
+          })
+    }
+    finish()
+    return tables
+  }
+
   static func table(_ rows: [[String]]) -> String {
     guard let first = rows.first else { return "" }
     var lines = rows.map { row in
