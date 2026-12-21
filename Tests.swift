@@ -31,14 +31,37 @@ import SwiftUI
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       .appendingPathComponent("history.json")
     defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let password = UUID().uuidString
+    let key = try History.Key.create(password)
+    let unicode = History(
+      entries: ["", "👩🏽‍🔬", "👩🏾‍🔬", "Café\r\n", "Cafe\u{301}\r\n", "", "tail"].map {
+        History.Entry(decision: "Test", source: $0)
+      })
+    let recovered = try History.open(unicode.sealed(key), key: key)
+    precondition(recovered.entries.count == unicode.entries.count)
+    precondition(
+      zip(unicode.entries, recovered.entries).allSatisfy {
+        $0.source.utf8.elementsEqual($1.source.utf8)
+      })
     var saved = History()
     var stale = saved
-    try saved.save(lesson.entries[0], to: url)
+    try saved.save(lesson.entries[0], to: url, key: key)
     do {
-      try stale.save(lesson.entries[1], to: url)
+      try stale.save(lesson.entries[1], to: url, key: key)
       preconditionFailure("Lost update")
     } catch is Research.Problem {}
-    let loaded = try History.read(url)
+    let loaded = try History.unlock(url, password: password).0
+    let encrypted = try Data(contentsOf: url)
+    precondition(encrypted.range(of: Data(lesson.entries[0].decision.utf8)) == nil)
+    precondition((try? History.unlock(url, password: UUID().uuidString)) == nil)
+    var damaged = encrypted
+    damaged[damaged.count - 1] ^= 1
+    precondition((try? History.open(damaged, key: key)) == nil)
+    try JSONEncoder().encode(lesson).write(to: url, options: .atomic)
+    let migrated = try History.protectLegacy(url, key: key)
+    let reopened = try History.unlock(url, password: password).0
+    precondition(
+      migrated.entries.count == 4 && reopened.entries.last?.digest == lesson.entries.last?.digest)
     precondition(loaded.entries.first?.digest == lesson.entries[0].digest)
     print("History round trip, stale writer, independent replay and conflicts passed")
     let cells = [["Name", "Count"], ["a|b\nc", "2"], ["&#124;<br>", ""]]

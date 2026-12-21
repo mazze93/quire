@@ -76,3 +76,19 @@ Omitting the earlier receipt produces a different result. The citation loses its
 On 19 December 2026 we tested independent changes, offsets, mixed line endings, overlapping edits, stale writers and a saved history round trip. The example digest matched the CSV. Nine pairs of native Mac renders matched. Mac and iOS Simulator builds passed. A separate Mac release opened a copy of the teaching document. Full device interaction remains unverified.
 
 The source timeline borrows a question from Agelace. Where else does this appear? Rustpress suggests another question for a future edition. Which reading was sealed and which was actually published?
+# The cost of remembering
+
+On 21 December 2026 the first compression trial used repeating characters. A second trial varied every observation and kept successive revisions similar. Compressing complete snapshots cost 1,127 ms to append in the larger trial. Storing a first revision and UTF-8 changes brought that to 168 ms in a later run.
+
+Run scripts/history-bench.sh for a paired comparison. Each row measures a bulk write and read, one omission through the last step, then one append. Sizes include the append. Times are single observations on a Mac under load.
+
+| Initial history | Format | Bytes on disk | Round trip ms | Replay ms | Append ms |
+| --- | --- | --- | --- | --- | --- |
+| 500 × 8,271 byte body | Previous | 4215687 | 30 | 156 | 59 |
+| 500 × 8,271 byte body | Protected | 11003 | 222 | 171 | 24 |
+| 12 × 1,048,646 byte body | Previous | 13779597 | 81 | 434 | 148 |
+| 12 × 1,048,646 byte body | Protected | 958670 | 226 | 431 | 168 |
+
+The protected round trip includes two passphrase derivations. These sets test small edits to stable bodies. They say little about unrelated revisions, cumulative typing latency or peak memory. Unlock still reconstructs every revision.
+
+Tests checked incorrect passphrases, altered bytes, Unicode, legacy conversion and stale writes. Nine native render pairs matched. The installed Mac build opened a disposable teaching document. The first simulator session stopped unexpectedly. A fresh boot reached the iPhone document screen. Physical device interaction is still pending.

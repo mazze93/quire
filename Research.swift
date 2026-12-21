@@ -1,3 +1,4 @@
+import CommonCrypto
 import CoreText
 import CryptoKit
 import Foundation
@@ -699,24 +700,128 @@ struct History: Codable {
     return base.appendingPathComponent("Quire/History")
       .appendingPathComponent(digest(document.standardizedFileURL.path) + ".json")
   }
-  static func read(_ url: URL) throws -> History {
-    do { return try JSONDecoder().decode(History.self, from: Data(contentsOf: url)) } catch let
-      error as CocoaError where error.code == .fileReadNoSuchFile
-    { return History() }
+  struct Key {
+    let salt: Data
+    let secret: SymmetricKey
+    static func create(_ password: String) throws -> Key {
+      guard password.count >= 12 else { throw Research.Problem("Use at least 12 characters.") }
+      let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
+      return try derive(password, salt: salt)
+    }
+    static func derive(_ password: String, salt: Data) throws -> Key {
+      var bytes = Data(count: 32)
+      let status = password.withCString { pass in
+        salt.withUnsafeBytes { s in
+          bytes.withUnsafeMutableBytes { out in
+            CCKeyDerivationPBKDF(
+              CCPBKDFAlgorithm(kCCPBKDF2), pass, password.utf8.count,
+              s.bindMemory(to: UInt8.self).baseAddress, salt.count,
+              CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+              600_000, out.bindMemory(to: UInt8.self).baseAddress, 32)
+          }
+        }
+      }
+      guard status == kCCSuccess else { throw Research.Problem("Key derivation failed.") }
+      return Key(salt: salt, secret: SymmetricKey(data: bytes))
+    }
   }
-  mutating func save(_ entry: Entry, to url: URL) throws {
+  // Byte offsets keep normalization, CRLF and edits inside grapheme clusters lossless.
+  private struct Delta: Codable {
+    let decision: String
+    let prefix: Int
+    let suffix: Int
+    let inserted: Data
+  }
+
+  private func pack() throws -> Data {
+    var previous = [UInt8]()
+    let changes = entries.map { entry in
+      let next = Array(entry.source.utf8)
+      let length = min(previous.count, next.count)
+      var prefix = 0
+      var suffix = 0
+      while prefix < length && previous[prefix] == next[prefix] { prefix += 1 }
+      while suffix < length - prefix
+        && previous[previous.count - 1 - suffix] == next[next.count - 1 - suffix]
+      { suffix += 1 }
+      previous = next
+      return Delta(
+        decision: entry.decision, prefix: prefix, suffix: suffix,
+        inserted: Data(next[prefix..<(next.count - suffix)]))
+    }
+    return try PropertyListEncoder().encode(changes)
+  }
+
+  private static func unpack(_ data: Data) throws -> History {
+    let changes = try PropertyListDecoder().decode([Delta].self, from: data)
+    var previous = Data()
+    let entries = try changes.map { delta in
+      guard delta.prefix >= 0, delta.suffix >= 0, delta.prefix <= previous.count,
+        delta.suffix <= previous.count - delta.prefix
+      else { throw Research.Problem("Invalid checkpoint range.") }
+      previous.replaceSubrange(delta.prefix..<(previous.count - delta.suffix), with: delta.inserted)
+      guard let source = String(data: previous, encoding: .utf8) else {
+        throw Research.Problem("Invalid checkpoint text.")
+      }
+      return Entry(decision: delta.decision, source: source)
+    }
+    return History(entries: entries)
+  }
+
+  static let magic = Data("QuireHistory1".utf8)
+  func sealed(_ key: Key) throws -> Data {
+    let header = Self.magic + key.salt
+    let data = try (pack() as NSData).compressed(using: .lzfse) as Data
+    guard let box = try AES.GCM.seal(data, using: key.secret, authenticating: header).combined
+    else {
+      throw Research.Problem("Could not protect checkpoint.")
+    }
+    return header + box
+  }
+  static func unlock(_ url: URL, password: String) throws -> (History, Key) {
+    let data = try Data(contentsOf: url)
+    guard data.starts(with: magic), data.count >= magic.count + 16 + 28 else {
+      throw Research.Problem("Unrecognized history format.")
+    }
+    let salt = Data(data.dropFirst(magic.count).prefix(16))
+    let key = try Key.derive(password, salt: salt)
+    return (try open(data, key: key), key)
+  }
+  static func open(_ data: Data, key: Key) throws -> History {
+    let header = magic + key.salt
+    guard data.starts(with: header) else {
+      throw Research.Problem("History changed. Reopen the inspector.")
+    }
+    let box = try AES.GCM.SealedBox(combined: data.dropFirst(header.count))
+    let clear = try AES.GCM.open(box, using: key.secret, authenticating: header)
+    return try unpack((clear as NSData).decompressed(using: .lzfse) as Data)
+  }
+  static func protectLegacy(_ url: URL, key: Key) throws -> History {
+    var history = History()
+    try NSFileCoordinator().coordinateHistory(url) { target in
+      history = try JSONDecoder().decode(History.self, from: Data(contentsOf: target))
+      try history.sealed(key).write(to: target, options: .atomic)
+    }
+    return history
+  }
+  mutating func save(_ entry: Entry, to url: URL, key: Key) throws {
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(),
       withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys]
     var next = self
     next.entries.append(entry)
     try NSFileCoordinator().coordinateHistory(url) { target in
-      guard try encoder.encode(History.read(target)) == encoder.encode(self) else {
-        throw Research.Problem("History changed. Reopen the inspector before saving.")
-      }
-      try encoder.encode(next).write(to: target, options: .atomic)
+      let current: History
+      do { current = try History.open(Data(contentsOf: target), key: key) } catch let error
+        as CocoaError where error.code == .fileReadNoSuchFile
+      { current = History() }
+      guard current.entries.count == entries.count,
+        zip(current.entries, entries).allSatisfy({
+          $0.source.utf8.elementsEqual($1.source.utf8)
+            && $0.decision.utf8.elementsEqual($1.decision.utf8)
+        })
+      else { throw Research.Problem("History changed. Reopen the inspector before saving.") }
+      try next.sealed(key).write(to: target, options: .atomic)
     }
     self = next
   }

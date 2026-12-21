@@ -1032,6 +1032,65 @@ struct HistoryInspector: View {
   @State var example = false
   @State var cursor = 0
   @State var skip: Int?
+  @State private var key: History.Key?
+  @State private var password = ""
+  @State private var confirmation = ""
+  @State private var existing = false
+  @State private var legacy = false
+  @State private var lockError = ""
+
+  func unlockHistory() {
+    guard let document else { return }
+    do {
+      let url = try History.location(document)
+      if existing && !legacy {
+        (saved, key) = try History.unlock(url, password: password)
+      } else {
+        guard password == confirmation else { throw Research.Problem("Passphrases differ.") }
+        let fresh = try History.Key.create(password)
+        if legacy {
+          saved = try History.protectLegacy(url, key: fresh)
+          legacy = false
+        }
+        key = fresh
+      }
+      password = ""
+      confirmation = ""
+      lockError = ""
+      reset()
+    } catch {
+      lockError =
+        existing && !legacy
+        ? "Cannot open history. Check the passphrase and archive." : error.localizedDescription
+    }
+  }
+
+  var lockView: some View {
+    let creating = !existing || legacy
+    return VStack(alignment: .leading, spacing: 8) {
+      Label(
+        legacy
+          ? "Protect existing plaintext history"
+          : creating ? "Protect new history" : "Unlock history", systemImage: "lock"
+      )
+      .font(.headline)
+      if creating {
+        Text(
+          legacy
+            ? "Replace the local plaintext archive with an encrypted copy. Older backups may still contain text. Lost passphrases cannot be recovered."
+            : "Choose a unique passphrase of at least 12 characters. Keep it safe. There is no recovery. The Markdown file stays readable."
+        ).font(.caption)
+      }
+      SecureField("History passphrase", text: $password)
+      if creating { SecureField("Confirm passphrase", text: $confirmation) }
+      if !lockError.isEmpty { Text(lockError).foregroundStyle(p.tint) }
+      Button(
+        legacy ? "Encrypt existing history" : creating ? "Set passphrase" : "Unlock",
+        action: unlockHistory
+      )
+      .disabled(password.isEmpty || (creating && confirmation.isEmpty))
+    }
+  }
   @State private var saved = History()
   @State private var reason = ""
   @State private var problem = ""
@@ -1085,14 +1144,18 @@ struct HistoryInspector: View {
       if !example {
         Divider()
         VStack(alignment: .leading, spacing: 6) {
-          if document != nil && problem.isEmpty {
+          if document != nil && problem.isEmpty && key == nil {
+            lockView
+          } else if let key, document != nil && problem.isEmpty {
             HStack {
               TextField("What changed, and why?", text: $reason)
               Button("Save checkpoint") {
                 do {
                   guard let document else { return }
                   try saved.save(
-                    .init(decision: reason, source: source), to: History.location(document))
+                    .init(decision: reason, source: source), to: History.location(document),
+                    key: key)
+                  existing = true
                   reason = ""
                   reset()
                 } catch { problem = error.localizedDescription }
@@ -1100,7 +1163,9 @@ struct HistoryInspector: View {
                 reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                   || saved.entries.last?.source.utf8.elementsEqual(source.utf8) == true)
             }
-            Text("Saves the full current manuscript on this device, keyed by file path.").font(
+            Text(
+              "Encrypted snapshots stay on this device, keyed by path. Closing the inspector locks history."
+            ).font(
               .caption)
           } else {
             Text(problem.isEmpty ? "Save your document to begin recording checkpoints." : problem)
@@ -1112,14 +1177,22 @@ struct HistoryInspector: View {
       .onAppear {
         if example { return }
         do {
-          if let document { saved = try History.read(History.location(document)) }
+          if let document {
+            let url = try History.location(document)
+            existing = FileManager.default.fileExists(atPath: url.path)
+            if existing {
+              let handle = try FileHandle(forReadingFrom: url)
+              defer { try? handle.close() }
+              legacy = try handle.read(upToCount: History.magic.count)?.first == 123
+            }
+          }
         } catch { problem = error.localizedDescription }
         reset()
       }
   }
 
   func timeline(_ list: [History.Entry], _ i: Int) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
+    LazyVStack(alignment: .leading, spacing: 0) {
       eyebrow("DECISIONS").padding(.bottom, 14)
       ForEach(list.indices, id: \.self) { n in
         Button {

@@ -1,6 +1,6 @@
 # Checkpoint
 
-Last updated 2026-12-19
+Last updated 2026-12-21
 
 - [x] 00 Preserve prototype and record scope
 - [x] 01 Make the journal reproducible and inspectable
@@ -9,6 +9,7 @@ Last updated 2026-12-19
 - [x] 03c Preserve inline typing in the selection model. Verify actual keystrokes under 04.
 - [x] 03d Add an optional chapter table proof and deterministic native fixtures.
 - [x] 03e Replay named checkpoints and inspect alternate readings and source history.
+- [x] 03f Protect local archives and compare two synthetic workloads. Physical devices remain open.
 - [ ] 04 Verify selection, undo, attachment picker and export on devices. Improve table layout and subsection navigation. Benchmark retrieval independently.
 
 ## To resume
