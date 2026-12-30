@@ -23,7 +23,9 @@ Select prose and choose **Evidence → Cite a source for selection…**. Quire l
 | Same | The cited values are still on the cited row. |
 | Moved | The values are intact on another row. |
 | Changed | The row now holds other values. Both are shown. |
-| Missing | The row or its columns are gone. |
+| Missing | No single row can be identified. Quire does not guess. |
+
+Leading columns name a row. Quire uses as many as it takes to find exactly one.
 
 Updating a footnote records the new values. Your sentence stays as written. A matching row confirms the data and says nothing about whether the sentence interprets it correctly.
 

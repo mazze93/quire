@@ -160,8 +160,11 @@ struct SourceFile {
     let twins = numbers.filter(exact)
     if twins.count == 1 { return .moved(twins[0]) }
     guard twins.isEmpty, !before[0].isEmpty else { return .missing }
-    // The first column names the row. Trust it only when it is unique.
-    let named = numbers.filter { equal(values($0)[0], before[0]) }
+    // Leading columns name a row. Use as many as it takes to be left with one.
+    var named = numbers.filter { equal(values($0)[0], before[0]) }
+    for column in before.indices.dropFirst() where named.count > 1 {
+      named = named.filter { equal(values($0)[column], before[column]) }
+    }
     guard named.count == 1 else { return .missing }
     return .changed(
       named[0],

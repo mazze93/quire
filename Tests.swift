@@ -259,6 +259,15 @@ import SwiftUI
     expect(file([rows[0], ["b", "1", ""], ["b", "2", ""]]).recheck(b) == .missing)
     expect(file([rows[0], rows[1], rows[1], rows[2], rows[2]]).recheck(b) == .missing)
     expect(file(nil).recheck(b) == .missing && file(rows).recheck(whole) == .unrecorded)
+    // Two columns can name a row together. This is the shape of our own benchmark file.
+    let paired = [["size", "format", "ms"], ["500", "old", "1"], ["500", "new", "2"]]
+    let second = try SourceFile(name: "runs.csv", digest: one.digest, rows: paired).citation(row: 3)
+    var slower = paired
+    slower[2][2] = "9"
+    expect(
+      file(slower).recheck(second) == .changed(3, [.init(name: "ms", before: "2", after: "9")]))
+    slower[1][1] = "new"
+    expect(file(slower).recheck(second) == .missing)
     let reordered = rows.map { [$0[1], $0[0], $0[2]] }
     expect(file(reordered).recheck(b) == .same)
     expect(
