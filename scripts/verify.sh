@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p .build
 swiftc Research.swift scripts/proof.swift -o .build/proof
 .build/proof Examples/ClassClosure/report.md .build/public.pdf
-swiftc Research.swift Tests.swift -o .build/check
+swiftc Research.swift History.swift Records.swift Citations.swift Tests.swift -o .build/check
 .build/check Examples/ClassClosure/report.md
 if [[ -n "${QUIRE_REFERENCE:-}" ]]; then
   .build/check "$QUIRE_REFERENCE/report.md"

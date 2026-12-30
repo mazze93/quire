@@ -24,9 +24,10 @@ import Foundation
         try JSONEncoder().encode(history).write(to: url, options: .atomic)
         var loaded = try History.read(url)
       #else
-        let key = try History.Key.create("benchmark passphrase")
+        let document = UUID()
+        let key = try History.Key.create("benchmark passphrase", document: document)
         try history.sealed(key).write(to: url, options: .atomic)
-        var loaded = try History.unlock(url, password: "benchmark passphrase").0
+        var loaded = try History.unlock(url, password: "benchmark passphrase", document: document).0
       #endif
       let read = Date()
       let result = loaded.replay(to: count - 1, omitting: 1)

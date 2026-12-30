@@ -1,8 +1,6 @@
-import CommonCrypto
 import CoreText
 import CryptoKit
 import Foundation
-import JavaScriptCore
 import PDFKit
 import SwiftUI
 
@@ -28,6 +26,31 @@ enum Research {
       return true
     }
     return false
+  }
+
+  static func headingLevel(_ line: String) -> Int? {
+    let marks = line.prefix(while: { $0 == "#" })
+    guard (1...6).contains(marks.count), line.dropFirst(marks.count).first == " " else {
+      return nil
+    }
+    return marks.count
+  }
+
+  struct Heading: Equatable {
+    let title: String
+    let range: Range<String.Index>
+  }
+  /// Second-level headings outside fenced code, for navigation inside a chapter.
+  static func subsections(_ part: String) -> [Heading] {
+    var fence = ""
+    return part.split(whereSeparator: \.isNewline).compactMap { line in
+      guard !fenceBoundary(String(line), &fence), fence.isEmpty,
+        headingLevel(String(line)) == 2
+      else { return nil }
+      return Heading(
+        title: line.dropFirst(3).trimmingCharacters(in: .whitespaces),
+        range: line.startIndex..<line.endIndex)
+    }
   }
 
   static func sections(_ source: String) -> [String] {
@@ -108,6 +131,14 @@ enum Research {
     return result
   }
 
+  /// Characters stored as numeric entities. The ampersand is last so each is decoded once.
+  static let special = "\\|`*_[]<>!~=&"
+  static func unescape(_ value: String) -> String {
+    special.reduce(value.replacingOccurrences(of: "<br>", with: "\n")) {
+      $0.replacingOccurrences(of: "&#\($1.asciiValue!);", with: String($1))
+    }
+  }
+
   // Recognize the pipe format emitted by table(). Never rewrite the manuscript.
   static func tableProofs(_ source: String) -> [[[String]]] {
     var fence = ""
@@ -132,13 +163,7 @@ enum Research {
       rows.append(
         line.dropFirst().dropLast().split(separator: "|", omittingEmptySubsequences: false)
           .map { cell in
-            var value = cell.trimmingCharacters(in: .whitespaces)
-              .replacingOccurrences(of: "<br>", with: "\n")
-            // Decode Quire escapes once, with ampersand last.
-            for c in "\\|`*_[]<>!~&" {
-              value = value.replacingOccurrences(of: "&#\(c.asciiValue!);", with: String(c))
-            }
-            return value
+            unescape(cell.trimmingCharacters(in: .whitespaces))
           })
     }
     finish()
@@ -162,14 +187,18 @@ enum Research {
     return lines.joined(separator: "\n")
   }
 
-  static func evidence(_ url: URL) throws -> String {
+  static func contents(_ url: URL) throws -> Data {
     let access = url.startAccessingSecurityScopedResource()
     defer { if access { url.stopAccessingSecurityScopedResource() } }
     let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
     guard info.isRegularFile == true, let size = info.fileSize, size <= 16_777_216 else {
       throw Problem("Select a regular file up to 16 MB.")
     }
-    let data = try Data(contentsOf: url)
+    return try Data(contentsOf: url)
+  }
+
+  static func evidence(_ url: URL) throws -> String {
+    let data = try contents(url)
     let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     var output = table([
       ["Source", "Bytes", "SHA-256"], [url.lastPathComponent, String(data.count), hash],
@@ -183,108 +212,7 @@ enum Research {
     }
     return output
   }
-
-  static func checkJS(_ code: String) -> String {
-    guard let context = JSGlobalContextCreate(nil) else { return "JavaScript parser unavailable" }
-    defer { JSGlobalContextRelease(context) }
-    let script = JSStringCreateWithCFString(code as CFString)
-    defer { JSStringRelease(script) }
-    var error: JSValueRef?
-    if JSCheckScriptSyntax(context, script, nil, 1, &error) {
-      return "JavaScript syntax accepted • script mode"
-    }
-    guard let error, let message = JSValueToStringCopy(context, error, nil) else {
-      return "Invalid JavaScript"
-    }
-    defer { JSStringRelease(message) }
-    return JSStringCopyCFString(nil, message) as String
-  }
 }
-
-#if os(macOS)
-  enum SwiftService {
-    static func inspect(_ code: String) throws -> String {
-      let process = Process()
-      let input = Pipe()
-      let output = Pipe()
-      let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-      defer { try? FileManager.default.removeItem(at: folder) }
-      process.executableURL = URL(fileURLWithPath: "/usr/bin/sourcekit-lsp")
-      process.currentDirectoryURL = folder
-      process.standardInput = input
-      process.standardOutput = output
-      process.standardError = FileHandle.nullDevice
-      try process.run()
-      let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
-      DispatchQueue.global().asyncAfter(deadline: .now() + 12, execute: timer)
-      defer {
-        timer.cancel()
-        try? input.fileHandleForWriting.close()
-        if process.isRunning { process.terminate() }
-      }
-      typealias Object = [String: Any]
-      func send(_ method: String, _ params: Object, _ id: Int? = nil) throws {
-        var request: Object = ["jsonrpc": "2.0", "method": method, "params": params]
-        if let id { request["id"] = id }
-        let data = try JSONSerialization.data(withJSONObject: request)
-        try input.fileHandleForWriting.write(
-          contentsOf: Data("Content-Length: \(data.count)\r\n\r\n".utf8) + data)
-      }
-      func receive(_ id: Int) throws -> Object {
-        let stream = output.fileHandleForReading
-        while true {
-          var header = Data()
-          while !header.suffix(4).elementsEqual([13, 10, 13, 10]) {
-            guard let byte = try stream.read(upToCount: 1), !byte.isEmpty, header.count < 8192
-            else { throw Research.Problem("SourceKit stopped or timed out.") }
-            header += byte
-          }
-          guard
-            let length = Int(
-              String(decoding: header, as: UTF8.self).split(whereSeparator: \.isWhitespace)
-                .dropFirst().first ?? ""), length > 0, length < 8_000_000
-          else { throw Research.Problem("Unexpected server response.") }
-          var data = Data()
-          while data.count < length {
-            guard let chunk = try stream.read(upToCount: length - data.count), !chunk.isEmpty else {
-              throw Research.Problem("Incomplete response.")
-            }
-            data += chunk
-          }
-          if let obj = try JSONSerialization.jsonObject(with: data) as? Object,
-            obj["id"] as? Int == id
-          {
-            return obj
-          }
-        }
-      }
-      try send(
-        "initialize",
-        [
-          "processId": ProcessInfo.processInfo.processIdentifier, "rootUri": folder.absoluteString,
-          "capabilities": [
-            "textDocument": ["documentSymbol": ["hierarchicalDocumentSymbolSupport": true]]
-          ],
-        ], 1)
-      _ = try receive(1)
-      try send("initialized", [:])
-      let uri = folder.appendingPathComponent("Note.swift").absoluteString
-      try send(
-        "textDocument/didOpen",
-        ["textDocument": ["uri": uri, "languageId": "swift", "version": 1, "text": code]])
-      try send("textDocument/documentSymbol", ["textDocument": ["uri": uri]], 2)
-      let response = try receive(2)
-      guard let symbols = response["result"] as? [Object] else {
-        throw Research.Problem("No symbol response from SourceKit.")
-      }
-      return "Swift • "
-        + (symbols.isEmpty
-          ? "No declarations"
-          : symbols.compactMap { $0["name"] as? String }.joined(separator: ", "))
-    }
-  }
-#endif
 
 struct Palette: Codable, Hashable {
   var paper: String, ink: String, accent: String, font: String, size: Double, leading: Double,
@@ -473,6 +401,11 @@ extension Palette {
     }
   }
 
+  /// One set of heading sizes for the Mac and iOS editors.
+  static func headingScale(_ level: Int) -> Double { level == 1 ? 1.85 : 1.25 }
+  static let codeScale = 0.85
+  static let markerScale = 0.8
+
   func manuscript(_ source: String) -> AttributedString {
     var result = AttributedString()
     var fence = ""
@@ -482,13 +415,13 @@ extension Palette {
       run.font = .custom(font, size: size)
       run.foregroundColor = inkColor
       if Research.fenceBoundary(value, &fence) || !fence.isEmpty || value.hasPrefix("|") {
-        run.font = .system(size: size * 0.85, design: .monospaced)
+        run.font = .system(size: size * Self.codeScale, design: .monospaced)
         run.backgroundColor = tint.opacity(0.08)
-      } else if let level = (1...6).first(where: {
-        value.hasPrefix(String(repeating: "#", count: $0) + " ")
-      }) {
-        run.font = .custom(font, size: size * (level == 1 ? 1.68 : 1.2)).bold()
-        run.foregroundColor = tint
+      } else if let level = Research.headingLevel(value) {
+        run.font = .custom(font, size: size * Self.headingScale(level))
+        let marker = run.startIndex..<run.index(run.startIndex, offsetByCharacters: level)
+        run[marker].font = .system(size: size * Self.markerScale, design: .monospaced)
+        run[marker].foregroundColor = tint
       } else if value.hasPrefix("[^") || value.hasPrefix("> ") {
         run.font = .custom(font, size: size * 0.95).italic()
         run.foregroundColor = tint
@@ -510,13 +443,7 @@ extension Palette {
 
 extension Research {
   static func fingerprint(_ url: URL) throws -> String {
-    let access = url.startAccessingSecurityScopedResource()
-    defer { if access { url.stopAccessingSecurityScopedResource() } }
-    let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-    guard info.isRegularFile == true, let size = info.fileSize, size <= 16_777_216 else {
-      throw Problem("Select a regular file up to 16 MB.")
-    }
-    return SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
+    SHA256.hash(data: try contents(url)).map { String(format: "%02x", $0) }.joined()
   }
   static func receipts(_ text: String) -> [String] {
     var fence = ""
@@ -524,7 +451,9 @@ extension Research {
     for line in text.split(whereSeparator: \.isNewline) {
       if fenceBoundary(String(line), &fence) || !fence.isEmpty { continue }
       if line.hasPrefix("| ") || line.hasPrefix("[^source-") {
-        for match in line.matches(of: #/\b[a-f0-9]{64}\b/#) { hashes.append(String(match.output)) }
+        let found = line.matches(of: #/\b[a-f0-9]{64}\b/#).map { String($0.output) }
+        // A cited row may quote a digest. The receipt is the last one on the line.
+        hashes += line.hasPrefix("[^source-") ? Array(found.suffix(1)) : found
       }
     }
     return hashes
@@ -571,34 +500,135 @@ enum Press {
             accent ? theme.accent : theme.ink),
         ])
     }
+    enum Block {
+      /// Marks are subsection headings and their positions in the text.
+      case text(NSAttributedString, marks: [(String, Int)])
+      case table([[String]])
+    }
+    let margin: CGFloat = 54
+    let measure: CGFloat = 504
+    let top: CGFloat = 724
+    let bottom: CGFloat = 64
     var page = 0
-    var outline = [(String, Int)]()
+    var outline = [(name: String, page: Int, children: [(String, Int)])]()
     func draw(_ text: NSAttributedString, _ x: CGFloat, _ y: CGFloat) {
       context.textPosition = CGPoint(x: x, y: y)
       CTLineDraw(CTLineCreateWithAttributedString(text), context)
     }
-    func paginate(_ heading: String, _ text: NSAttributedString) throws {
-      outline.append((heading, page))
-      let framesetter = CTFramesetterCreateWithAttributedString(text)
-      var cursor = 0
-      let path = CGPath(rect: CGRect(x: 54, y: 64, width: 504, height: 660), transform: nil)
-      while cursor < text.length {
+    func paginate(_ heading: String, _ blocks: [Block]) throws {
+      outline.append((heading, page, []))
+      var y = top
+      func begin() throws {
         guard page < 256 else { throw Research.Problem("Export exceeded 256 pages.") }
-        let frame = CTFramesetterCreateFrame(
-          framesetter, CFRange(location: cursor, length: 0), path, nil)
-        let count = CTFrameGetVisibleStringRange(frame).length
-        guard count > 0 else { throw Research.Problem("Pagination could not advance.") }
         context.beginPDFPage(nil)
         context.setFillColor(color(theme.paper))
         context.fill(box)
         context.textMatrix = .identity
-        draw(string(String(title.prefix(42)).uppercased(), 9, true, "Helvetica-Bold"), 54, 747)
+        draw(string(String(title.prefix(42)).uppercased(), 9, true, "Helvetica-Bold"), margin, 747)
         draw(string("QUIRE    /    \(page+1)", 9, true, "Helvetica-Bold"), 477, 34)
-        CTFrameDraw(frame, context)
-        context.endPDFPage()
-        cursor += count
-        page += 1
+        y = top
       }
+      func turn() throws {
+        context.endPDFPage()
+        page += 1
+        try begin()
+      }
+      func write(_ text: NSAttributedString, _ marks: [(String, Int)]) throws {
+        let framesetter = CTFramesetterCreateWithAttributedString(text)
+        var cursor = 0
+        while cursor < text.length {
+          let path = CGPath(
+            rect: CGRect(x: margin, y: bottom, width: measure, height: max(1, y - bottom)),
+            transform: nil)
+          let frame = CTFramesetterCreateFrame(
+            framesetter, CFRange(location: cursor, length: 0), path, nil)
+          let count = CTFrameGetVisibleStringRange(frame).length
+          guard count > 0 else {
+            guard y < top else { throw Research.Problem("Pagination could not advance.") }
+            try turn()
+            continue
+          }
+          CTFrameDraw(frame, context)
+          for (name, location) in marks where location >= cursor && location < cursor + count {
+            outline[outline.count - 1].children.append((name, page))
+          }
+          let lines = CTFrameGetLines(frame) as! [CTLine]
+          var origin = CGPoint.zero
+          var descent: CGFloat = 0
+          CTFrameGetLineOrigins(frame, CFRange(location: lines.count - 1, length: 1), &origin)
+          CTLineGetTypographicBounds(lines[lines.count - 1], nil, &descent, nil)
+          y = bottom + origin.y - descent
+          cursor += count
+          if cursor < text.length { try turn() }
+        }
+      }
+      func table(_ rows: [[String]]) throws {
+        let width = measure / CGFloat(rows[0].count)
+        let inset: CGFloat = 5
+        // Cells narrower than this break words apart. Fall back to one labeled line per cell.
+        guard width >= 48 else {
+          for row in rows.dropFirst() {
+            let line = zip(rows[0], row).map { $0 + ": " + $1 }.joined(separator: "\n")
+            try write(string(line + "\n\n", 9), [])
+          }
+          return
+        }
+        func layout(_ row: [String], _ header: Bool) -> (cells: [CTFramesetter], height: CGFloat) {
+          let cells = row.map {
+            CTFramesetterCreateWithAttributedString(
+              string($0.isEmpty ? " " : $0, 9, header, header ? "Helvetica-Bold" : "Helvetica"))
+          }
+          let height = cells.map {
+            CTFramesetterSuggestFrameSizeWithConstraints(
+              $0, CFRange(), nil,
+              CGSize(width: width - inset * 2, height: .greatestFiniteMagnitude), nil
+            ).height
+          }.max()!
+          return (cells, ceil(height) + inset * 2)
+        }
+        func place(_ row: (cells: [CTFramesetter], height: CGFloat), _ header: Bool) {
+          for (i, cell) in row.cells.enumerated() {
+            let rect = CGRect(
+              x: margin + CGFloat(i) * width + inset, y: y - row.height,
+              width: width - inset * 2, height: row.height - inset)
+            CTFrameDraw(
+              CTFramesetterCreateFrame(cell, CFRange(), CGPath(rect: rect, transform: nil), nil),
+              context)
+          }
+          y -= row.height
+          context.setStrokeColor(color(header ? theme.accent : theme.ink))
+          context.setLineWidth(header ? 1 : 0.3)
+          context.strokeLineSegments(between: [
+            CGPoint(x: margin, y: y), CGPoint(x: margin + measure, y: y),
+          ])
+        }
+        let header = layout(rows[0], true)
+        let body = rows.dropFirst().map { layout($0, false) }
+        guard ([header] + body).allSatisfy({ $0.height + header.height <= top - bottom }) else {
+          throw Research.Problem("A table row is taller than a page. Shorten it before exporting.")
+        }
+        y -= 6
+        // Keep the header with its first row and repeat it on every page.
+        if y - header.height - (body.first?.height ?? 0) < bottom { try turn() }
+        place(header, true)
+        for row in body {
+          if y - row.height < bottom {
+            try turn()
+            place(header, true)
+          }
+          place(row, false)
+        }
+        y -= 10
+      }
+      try begin()
+      for block in blocks {
+        switch block {
+        case .text(let text, let marks): try write(text, marks)
+        case .table(let rows): try table(rows)
+        }
+      }
+      context.endPDFPage()
+      page += 1
     }
     let cover = NSMutableAttributedString(
       attributedString: string("\n\n\n\n" + title + "\n\n", 36, true))
@@ -606,7 +636,7 @@ enum Press {
       string(
         (field("subtitle") ?? "Research notebook") + "\n\n" + (field("author") ?? "") + "\n"
           + (field("date") ?? ""), 16))
-    try paginate(title, cover)
+    try paginate(title, [.text(cover, marks: [])])
     if !chapters.isEmpty {
       let toc = NSMutableAttributedString(attributedString: string("Contents\n\n", 28, true))
       for (i, chapter) in chapters.enumerated() {
@@ -614,7 +644,7 @@ enum Press {
         toc.append(
           string(String(chapter.dropFirst(2).prefix(while: { !$0.isNewline })) + "\n\n", 15))
       }
-      try paginate("Contents", toc)
+      try paginate("Contents", [.text(toc, marks: [])])
     }
     for (i, part) in parts.enumerated() {
       var body = part
@@ -625,30 +655,65 @@ enum Press {
         }
       }
       if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
-      let chapter = NSMutableAttributedString(string: "")
+      var blocks = [Block]()
+      var chapter = NSMutableAttributedString(string: "")
+      var marks = [(String, Int)]()
+      var pipes = [String]()
+      func flushText() {
+        if chapter.length > 0 { blocks.append(.text(chapter, marks: marks)) }
+        chapter = NSMutableAttributedString(string: "")
+        marks = []
+      }
+      // Lines that only look like a table keep their source form.
+      func flushTable() {
+        guard !pipes.isEmpty else { return }
+        let source = pipes.joined(separator: "\n")
+        pipes = []
+        if let rows = Research.tableProofs(source).first {
+          flushText()
+          blocks.append(.table(rows))
+        } else {
+          chapter.append(string(source + "\n", 9, false, "Menlo"))
+        }
+      }
       var fence = ""
       for raw in body.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
         let line = String(raw)
-        if Research.fenceBoundary(line, &fence) { continue }
-        if !fence.isEmpty || line.hasPrefix("|") {
+        let boundary = Research.fenceBoundary(line, &fence)
+        if !boundary && fence.isEmpty && line.hasPrefix("|") {
+          pipes.append(line)
+          continue
+        }
+        flushTable()
+        if boundary { continue }
+        if !fence.isEmpty {
           chapter.append(string(line + "\n", 9, false, "Menlo"))
-        } else if line.hasPrefix("#") {
-          chapter.append(
-            string(
-              String(line.drop(while: { "# ".contains($0) })) + "\n",
-              line.hasPrefix("# ") ? 25 : 16, true))
+        } else if let level = Research.headingLevel(line) {
+          let name = String(line.dropFirst(level + 1))
+          if level == 2 { marks.append((name, chapter.length)) }
+          chapter.append(string(name + "\n", level == 1 ? 25 : 16, true))
+        } else if line.hasPrefix("[^") {
+          chapter.append(string(Research.unescape(line) + "\n", 9))
         } else {
           chapter.append(string(line + "\n", theme.size * 0.67))
         }
       }
-      if chapter.length > 0 {
+      flushTable()
+      flushText()
+      if !blocks.isEmpty {
         try paginate(
-          String(body.prefix(while: { !$0.isNewline }).drop(while: { "# ".contains($0) })), chapter)
+          String(body.prefix(while: { !$0.isNewline }).drop(while: { "# ".contains($0) })), blocks)
       }
     }
-    let entries = outline.map { name, number in
+    func entry(_ name: String, _ number: Int) -> [String: Any] {
       [kCGPDFOutlineTitle as String: name, kCGPDFOutlineDestination as String: number + 1]
-        as [String: Any]
+    }
+    let entries = outline.map { item in
+      var value = entry(item.name, item.page)
+      if !item.children.isEmpty {
+        value[kCGPDFOutlineChildren as String] = item.children.map { entry($0.0, $0.1) }
+      }
+      return value
     }
     CGPDFContextSetOutline(context, [kCGPDFOutlineChildren as String: entries] as CFDictionary)
     context.closePDF()
@@ -678,264 +743,5 @@ extension Research {
       parts[1].hasPrefix("# ")
     else { return 0 }
     return 1
-  }
-}
-
-// Checkpoints are explicit. The manuscript remains ordinary Markdown.
-struct History: Codable {
-  struct Entry: Codable {
-    let decision: String
-    let source: String
-    var digest: String { History.digest(source) }
-  }
-  var entries: [Entry] = []
-  static func digest(_ value: String) -> String {
-    SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
-  }
-
-  static func location(_ document: URL) throws -> URL {
-    let base = try FileManager.default.url(
-      for: .applicationSupportDirectory, in: .userDomainMask,
-      appropriateFor: nil, create: true)
-    return base.appendingPathComponent("Quire/History")
-      .appendingPathComponent(digest(document.standardizedFileURL.path) + ".json")
-  }
-  struct Key {
-    let salt: Data
-    let secret: SymmetricKey
-    static func create(_ password: String) throws -> Key {
-      guard password.count >= 12 else { throw Research.Problem("Use at least 12 characters.") }
-      let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
-      return try derive(password, salt: salt)
-    }
-    static func derive(_ password: String, salt: Data) throws -> Key {
-      var bytes = Data(count: 32)
-      let status = password.withCString { pass in
-        salt.withUnsafeBytes { s in
-          bytes.withUnsafeMutableBytes { out in
-            CCKeyDerivationPBKDF(
-              CCPBKDFAlgorithm(kCCPBKDF2), pass, password.utf8.count,
-              s.bindMemory(to: UInt8.self).baseAddress, salt.count,
-              CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
-              600_000, out.bindMemory(to: UInt8.self).baseAddress, 32)
-          }
-        }
-      }
-      guard status == kCCSuccess else { throw Research.Problem("Key derivation failed.") }
-      return Key(salt: salt, secret: SymmetricKey(data: bytes))
-    }
-  }
-  // Byte offsets keep normalization, CRLF and edits inside grapheme clusters lossless.
-  private struct Delta: Codable {
-    let decision: String
-    let prefix: Int
-    let suffix: Int
-    let inserted: Data
-  }
-
-  private func pack() throws -> Data {
-    var previous = [UInt8]()
-    let changes = entries.map { entry in
-      let next = Array(entry.source.utf8)
-      let length = min(previous.count, next.count)
-      var prefix = 0
-      var suffix = 0
-      while prefix < length && previous[prefix] == next[prefix] { prefix += 1 }
-      while suffix < length - prefix
-        && previous[previous.count - 1 - suffix] == next[next.count - 1 - suffix]
-      { suffix += 1 }
-      previous = next
-      return Delta(
-        decision: entry.decision, prefix: prefix, suffix: suffix,
-        inserted: Data(next[prefix..<(next.count - suffix)]))
-    }
-    return try PropertyListEncoder().encode(changes)
-  }
-
-  private static func unpack(_ data: Data) throws -> History {
-    let changes = try PropertyListDecoder().decode([Delta].self, from: data)
-    var previous = Data()
-    let entries = try changes.map { delta in
-      guard delta.prefix >= 0, delta.suffix >= 0, delta.prefix <= previous.count,
-        delta.suffix <= previous.count - delta.prefix
-      else { throw Research.Problem("Invalid checkpoint range.") }
-      previous.replaceSubrange(delta.prefix..<(previous.count - delta.suffix), with: delta.inserted)
-      guard let source = String(data: previous, encoding: .utf8) else {
-        throw Research.Problem("Invalid checkpoint text.")
-      }
-      return Entry(decision: delta.decision, source: source)
-    }
-    return History(entries: entries)
-  }
-
-  static let magic = Data("QuireHistory1".utf8)
-  func sealed(_ key: Key) throws -> Data {
-    let header = Self.magic + key.salt
-    let data = try (pack() as NSData).compressed(using: .lzfse) as Data
-    guard let box = try AES.GCM.seal(data, using: key.secret, authenticating: header).combined
-    else {
-      throw Research.Problem("Could not protect checkpoint.")
-    }
-    return header + box
-  }
-  static func unlock(_ url: URL, password: String) throws -> (History, Key) {
-    let data = try Data(contentsOf: url)
-    guard data.starts(with: magic), data.count >= magic.count + 16 + 28 else {
-      throw Research.Problem("Unrecognized history format.")
-    }
-    let salt = Data(data.dropFirst(magic.count).prefix(16))
-    let key = try Key.derive(password, salt: salt)
-    return (try open(data, key: key), key)
-  }
-  static func open(_ data: Data, key: Key) throws -> History {
-    let header = magic + key.salt
-    guard data.starts(with: header) else {
-      throw Research.Problem("History changed. Reopen the inspector.")
-    }
-    let box = try AES.GCM.SealedBox(combined: data.dropFirst(header.count))
-    let clear = try AES.GCM.open(box, using: key.secret, authenticating: header)
-    return try unpack((clear as NSData).decompressed(using: .lzfse) as Data)
-  }
-  static func protectLegacy(_ url: URL, key: Key) throws -> History {
-    var history = History()
-    try NSFileCoordinator().coordinateHistory(url) { target in
-      history = try JSONDecoder().decode(History.self, from: Data(contentsOf: target))
-      try history.sealed(key).write(to: target, options: .atomic)
-    }
-    return history
-  }
-  mutating func save(_ entry: Entry, to url: URL, key: Key) throws {
-    try FileManager.default.createDirectory(
-      at: url.deletingLastPathComponent(),
-      withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    var next = self
-    next.entries.append(entry)
-    try NSFileCoordinator().coordinateHistory(url) { target in
-      let current: History
-      do { current = try History.open(Data(contentsOf: target), key: key) } catch let error
-        as CocoaError where error.code == .fileReadNoSuchFile
-      { current = History() }
-      guard current.entries.count == entries.count,
-        zip(current.entries, entries).allSatisfy({
-          $0.source.utf8.elementsEqual($1.source.utf8)
-            && $0.decision.utf8.elementsEqual($1.decision.utf8)
-        })
-      else { throw Research.Problem("History changed. Reopen the inspector before saving.") }
-      try next.sealed(key).write(to: target, options: .atomic)
-    }
-    self = next
-  }
-
-  static func lines(_ source: String) -> [String] {
-    source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).compactMap {
-      let end = $0.endIndex
-      if end < source.endIndex { return String($0) + String(source[end]) }
-      return $0.isEmpty ? nil : String($0)
-    }
-  }
-
-  // One contiguous replacement per checkpoint. Keep the original line terminators.
-  struct Patch {
-    let start: Int
-    let before: [String]
-    let after: [String]
-    init(_ old: String, _ new: String) {
-      let a = History.lines(old)
-      let b = History.lines(new)
-      var i = 0
-      var j = 0
-      while i < min(a.count, b.count) && a[i].utf8.elementsEqual(b[i].utf8) { i += 1 }
-      while j < min(a.count, b.count) - i
-        && a[a.count - j - 1].utf8.elementsEqual(b[b.count - j - 1].utf8)
-      { j += 1 }
-      start = i
-      before = Array(a[i..<(a.count - j)])
-      after = Array(b[i..<(b.count - j)])
-    }
-  }
-  struct Reading {
-    let source: String
-    let blocked: Int?
-  }
-
-  // Project subsequent edits onto the surviving lines. Never guess across the omitted span.
-  func replay(to end: Int, omitting skip: Int?) -> Reading {
-    guard let skip, skip > 0, skip <= end else {
-      return Reading(source: entries[end].source, blocked: nil)
-    }
-    var alternate = History.lines(entries[skip - 1].source)
-    let omitted = Patch(entries[skip - 1].source, entries[skip].source)
-    var boundary = omitted.start
-    let delta = omitted.before.count - omitted.after.count
-    for i in (skip + 1)..<(end + 1) {
-      let edit = Patch(entries[i - 1].source, entries[i].source)
-      let limit = edit.start + edit.before.count
-      let at: Int
-      if limit <= boundary && edit.start < boundary {
-        at = edit.start
-        boundary += edit.after.count - edit.before.count
-      } else if edit.start >= boundary + omitted.after.count
-        && !(edit.before.isEmpty && edit.start == boundary && omitted.after.isEmpty)
-      {
-        at = edit.start + delta
-      } else {
-        return Reading(source: alternate.joined(), blocked: i)
-      }
-      guard at >= 0, at + edit.before.count <= alternate.count,
-        alternate[at..<(at + edit.before.count)].joined().utf8.elementsEqual(
-          edit.before.joined().utf8)
-      else {
-        return Reading(source: alternate.joined(), blocked: i)
-      }
-      alternate.replaceSubrange(at..<(at + edit.before.count), with: edit.after)
-    }
-    return Reading(source: alternate.joined(), blocked: nil)
-  }
-
-  static func missingSources(_ source: String) -> [String] {
-    var fence = ""
-    var cited = Set<String>()
-    var defined = Set<String>()
-    for line in source.split(whereSeparator: \.isNewline) {
-      if Research.fenceBoundary(String(line), &fence) || !fence.isEmpty { continue }
-      for match in line.matches(of: #/\[\^source-[A-Za-z0-9-]+\]/#) {
-        let key = String(match.output)
-        if match.range.lowerBound == line.startIndex && line.hasPrefix(key + ":") {
-          defined.insert(key)
-        } else {
-          cited.insert(key)
-        }
-      }
-    }
-    return cited.subtracting(defined).sorted()
-  }
-
-  static var lesson: History {
-    let counts = "Reader,Count\nIndex,2\nPreview,2\n"
-    let a =
-      "# Class Closure\n\nBoth readers report two chapters.\n\nAgreement establishes accuracy.\n"
-    let b = a + "\n[^source-example]: readers.csv · rows 2–3 · SHA-256 " + digest(counts) + "\n"
-    let c = b.replacingOccurrences(
-      of: "Agreement establishes accuracy.",
-      with: "Agreement alone cannot establish accuracy.")
-    let d = c.replacingOccurrences(of: "two chapters.", with: "two chapters.[^source-example]")
-    return History(entries: [
-      Entry(decision: "First reading", source: a),
-      Entry(decision: "Record the two counts", source: b),
-      Entry(decision: "Qualify the conclusion", source: c),
-      Entry(decision: "Cite the observation", source: d),
-    ])
-  }
-}
-
-extension NSFileCoordinator {
-  fileprivate func coordinateHistory(_ url: URL, action: (URL) throws -> Void) throws {
-    var error: NSError?
-    var failure: Error?
-    coordinate(writingItemAt: url, options: [], error: &error) { target in
-      do { try action(target) } catch { failure = error }
-    }
-    if let error { throw error }
-    if let failure { throw failure }
   }
 }
