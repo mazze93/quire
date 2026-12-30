@@ -55,6 +55,15 @@ Run `scripts/check-visual.sh` on macOS to draw the actual document view twice an
 
 For local launch checks, set QUIRE_OPEN_PROOF=1 in the launched process and capture standard output. When a document view appears, Quire prints the byte and section counts if the decoded document matches the file on disk. Restored windows may also produce counts.
 
+### Publication themes
+
+| Folio | Tessera |
+| :---: | :---: |
+| ![Quire rendered with the Folio theme](docs/media/quire-folio.png) | ![Quire rendered with the Tessera theme](docs/media/quire-tessera.png) |
+| Classic editorial layout | Structured, high-contrast grid |
+
+<sub>Generated reproducibly with `./scripts/check-visual.sh --update-readme`.</sub>
+
 ## Replay a decision
 
 Choose Evidence → History & receipts → Try example. Select step 03, choose Omit this edit and advance to 04. The earlier conclusion survives alongside the later citation. Restore the reading, omit 02 and advance to 04 to see a missing source warning. Expand Evidence and use the dots to visit recorded steps. Compare the example with [readers.csv](Examples/ClassClosure/readers.csv).
