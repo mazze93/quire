@@ -23,3 +23,21 @@
 2026-12-19 · **Save decisions deliberately** · Use opt-in local snapshots so the writer chooses what to retain and supplies the reason. Keep alternate readings read-only. Stop at overlapping line spans. Revisit path identity, deletion controls and multi-span replay before relying on long-lived archives. The manuscript can be opened independently of the history.
 
 2026-12-21 · **Protect checkpoint archives** · Keep the manuscript portable. Encrypt decision labels and revision differences together with a passphrase held for the inspector session. An explicit conversion replaces a legacy archive. Older builds cannot reopen it. Preserve an independent recovery copy before migration if rollback is required. Revisit path identity and background storage before scaling up.
+
+2026-12-30 · **Identify a document by its file** · Drafts and history were keyed to the path, so a rename lost both. Store a random ID in the extended attribute `com.mazzeleczzare.quire.id` and remember the last path beside the records. A native save, copy and move kept the attribute in a probe. A foreign atomic rewrite dropped it, so Quire asks before it reconnects. The path sits in a file only your account can read. To reverse, key the records by path again and move the folders.
+
+2026-12-30 · **Keep append drafts on disk** · Save the draft as it is typed and drop it only after the append succeeds. It is plain text, like the manuscript. To reverse, stop calling `Records.keep`.
+
+2026-12-30 · **Bind history to its document** · Archives use PBKDF2-HMAC-SHA512 at 1,000,000 rounds, authenticate the document ID with the header and pad the payload. Unlocking took about 0.3 seconds in a probe on one Mac. An archive cannot be opened under another document's ID. Putting back an older archive of the same document goes unnoticed, since Quire keeps no trusted counter. Earlier archives upgrade on unlock, after a read-back. To reverse, export the text of each checkpoint first, because version 0.1 cannot open the new format.
+
+2026-12-30 · **Record the row, not a row number** · A citation holds the cited values and the digest of the file. That lets a recheck tell a moved row from a changed one. It supersedes the manual row number from 14 December. Old footnotes stay readable and report no recorded values.
+
+2026-12-30 · **Give undo to the document** · The Mac editor recorded steps that pointed at a view. Undoing one after leaving the chapter crashed the app. The iPhone editor kept a second stack that stopped at the chapter. Both editors now record nothing and pass undo to the document. This also replaces the SwiftUI editor kept on iOS since 16 December. To reverse, restore the editor from 8557186.
+
+2026-12-30 · **Remove code inspection** · The JavaScript and Swift checks served no step in the path from a claim to its source. To reverse, restore them from abc3087.
+
+2026-12-30 · **Hold themes and model review** · Keep both as they are until version 0.2 ships. Fix defects only.
+
+2026-12-30 · **Leave retrieval out** · Checkpoint 04 asked for a retrieval benchmark, but the app has no retrieval. Drop the item. Reopen it with a design that needs it.
+
+2026-12-30 · **Make the trial vouch for itself** · Four harness faults looked like product bugs in one session. A trial now stamps its build and log, runs in a new folder and reports INCONCLUSIVE when it cannot vouch for the run. Planted bugs must be caught and planted interference must be refused.
