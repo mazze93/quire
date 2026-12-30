@@ -1,8 +1,7 @@
-import AppKit
 import SwiftUI
 
 /// Drive the real document window from inside the process. Built only by scripts/trial.sh.
-/// It uses AppKit's text input and undo paths, so it needs no screen control permission.
+/// It uses the platform's text input and undo paths, so it needs no screen control permission.
 ///
 /// A verdict counts only when the harness can vouch for itself. Anything that could have
 /// influenced the run from outside makes it INCONCLUSIVE, never a pass or a failure.
@@ -12,7 +11,11 @@ import SwiftUI
     Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "missing"
   }
   nonisolated static var folder: URL {
-    URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "QuireTrialFolder") as! String)
+    #if os(macOS)
+      URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "QuireTrialFolder") as! String)
+    #else
+      .applicationSupportDirectory
+    #endif
   }
   private static var doubts = [String]()
   struct Hooks {
@@ -21,6 +24,8 @@ import SwiftUI
     let pending: () -> String
     let compose: (String) -> Void
     let commit: () -> Void
+    let url: () -> URL?
+    let undoManager: () -> UndoManager?
   }
   static var hooks: Hooks?
   private static var started = false
@@ -42,11 +47,13 @@ import SwiftUI
         _exit(3)
       }
     }
-    // A person clicking or typing in this window would change the result.
-    NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) {
-      doubts.append("someone used the trial window")
-      return $0
-    }
+    #if os(macOS)
+      // A person clicking or typing in this window would change the result.
+      NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) {
+        doubts.append("someone used the trial window")
+        return $0
+      }
+    #endif
     Task { @MainActor in
       do { try await run() } catch { report("trial stopped: \(error.localizedDescription)", false) }
       for doubt in Set(doubts) { print("DOUBT", doubt) }
@@ -72,6 +79,7 @@ import SwiftUI
     print((passed ? "ok    " : "FAIL  ") + name)
     fflush(stdout)
   }
+#if os(macOS)
   private static func settle(_ seconds: Double = 0.6) async {
     // AppKit closes an undo group when it finishes an event. Without one, separate keystrokes
     // would merge here in a way they never do for a person typing.
@@ -93,22 +101,14 @@ import SwiftUI
   private static var document: NSDocument? { NSDocumentController.shared.documents.first }
   private static var window: NSWindow? { document?.windowControllers.first?.window }
   private static var editor: NSTextView? { find(window?.contentView) }
-  private static var text: String { Research.join(hooks!.parts()) }
-
-  private static func type(_ value: String, before word: String) async throws {
-    guard let editor else { throw Research.Problem("No editor") }
-    editor.window?.makeFirstResponder(editor)
-    let place = (editor.string as NSString).range(of: word)
-    guard place.location != NSNotFound else { throw Research.Problem("No \(word)") }
-    editor.setSelectedRange(NSRange(location: place.location, length: 0))
-    for letter in value {
-      editor.insertText(String(letter), replacementRange: editor.selectedRange())
-      await settle(0.05)
-    }
-    await settle()
-    // Control: every keystroke must have closed its own undo group, as it does for a person.
-    if document?.undoManager?.groupingLevel != 0 { doubts.append("undo groups stayed open") }
+  private static func insert(_ letter: String, in editor: NSTextView) {
+    editor.insertText(letter, replacementRange: editor.selectedRange())
   }
+  private static func focus(_ editor: NSTextView, at place: NSRange) {
+    editor.window?.makeFirstResponder(editor)
+    editor.setSelectedRange(place)
+  }
+  private static func content(_ editor: NSTextView) -> String { editor.string }
   /// Offer the key equivalent to the window first and then send the menu's command, which is the
   /// order AppKit uses. Both go straight to the window so other apps can stay in front.
   private static func undo(_ action: String = "undo:") async {
@@ -127,18 +127,70 @@ import SwiftUI
     }
     await settle()
   }
+#else
+  private static func settle(_ seconds: Double = 0.6) async {
+    try? await Task.sleep(for: .seconds(seconds))
+  }
+  private static func find(_ view: UIView?) -> UITextView? {
+    guard let view, !view.isHidden else { return nil }
+    if let text = view as? UITextView, text.isEditable { return text }
+    return view.subviews.lazy.compactMap(find).first
+  }
+  private static var window: UIWindow? {
+    UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+  }
+  private static var editor: UITextView? { find(window) }
+  private static func insert(_ letter: String, in editor: UITextView) { editor.insertText(letter) }
+  private static func focus(_ editor: UITextView, at place: NSRange) {
+    if !editor.becomeFirstResponder() { doubts.append("the editor refused focus") }
+    editor.selectedRange = place
+  }
+  private static func content(_ editor: UITextView) -> String { editor.text }
+
+  /// The undo gesture and a hardware keyboard both reach the first responder's undo manager.
+  private static func undo(_ action: String = "undo:") async {
+    let manager = editor?.isFirstResponder == true ? editor?.undoManager : hooks?.undoManager()
+    if manager == nil { doubts.append("no undo manager for \(action)") }
+    if action == "redo:" { manager?.redo() } else { manager?.undo() }
+    await settle()
+  }
+#endif
+  private static var text: String { Research.join(hooks!.parts()) }
+
+  private static func type(_ value: String, before word: String) async throws {
+    guard let editor else { throw Research.Problem("No editor") }
+    let place = (content(editor) as NSString).range(of: word)
+    guard place.location != NSNotFound else { throw Research.Problem("No \(word)") }
+    focus(editor, at: NSRange(location: place.location, length: 0))
+    for letter in value {
+      insert(String(letter), in: editor)
+      await settle(0.05)
+    }
+    await settle()
+    // Control: every keystroke must have closed its own undo group, as it does for a person.
+    if hooks?.undoManager()?.groupingLevel != 0 { doubts.append("undo groups stayed open") }
+  }
 
   static func run() async throws {
     await settle(1.5)
-    guard let document = NSDocumentController.shared.documents.first, let url = document.fileURL
-    else { throw Research.Problem("No document") }
+    guard let url = hooks!.url() else { throw Research.Problem("No document") }
+    #if os(iOS)
+      if url.lastPathComponent == "renamed.md" { return try await reopened(url) }
+    #endif
     let original = text
+    try await editing(original)
+    try await documents(url, original)
+  }
+
+  private static func editing(_ original: String) async throws {
     let parts = hooks!.parts()
 
     hooks!.go(1)
     await settle()
     try await type("xyz", before: "chapter index")
-    report("typing marks the document unsaved", document.hasUnautosavedChanges)
+    #if os(macOS)
+      report("typing marks the document unsaved", document?.hasUnautosavedChanges == true)
+    #endif
     report("typing stays at the caret", text.contains("A xyzchapter index"))
     report("typing touches nothing else", text.replacingOccurrences(of: "xyz", with: "") == original)
     var steps = 0
@@ -163,7 +215,7 @@ import SwiftUI
     same("undo reverts the latest chapter first", first)
     await undo()
     same("undo continues into the earlier chapter", original)
-    report("undo shows the chapter it changed", editor?.string.contains("A chapter index") == true)
+    report("undo shows the chapter it changed", editor.map(content)?.contains("A chapter index") == true)
     await undo("redo:")
     await undo("redo:")
     same("redo restores both edits", both)
@@ -185,7 +237,11 @@ import SwiftUI
       original.replacingOccurrences(of: "A chapter index", with: "A pchapter index"))
     await undo()
     same("the document returns to its original bytes", original)
+  }
 
+#if os(macOS)
+  private static func documents(_ url: URL, _ original: String) async throws {
+    guard let document else { throw Research.Problem("No document") }
     hooks!.compose("An unfinished thought\n")
     await settle()
     document.save(nil)
@@ -214,14 +270,69 @@ import SwiftUI
     await settle(1)
     let disk = try String(contentsOf: moved, encoding: .utf8)
     report("the appended text reaches the file", disk.utf8.elementsEqual(text.utf8))
-    let responder = window?.firstResponder
-    print(
-      "      first responder", responder.map { "\(Swift.type(of: $0))" } ?? "none",
-      "shares the document's undo:", responder?.undoManager === reopened.undoManager,
-      "document can undo:", reopened.undoManager?.canUndo ?? false,
-      reopened.undoManager?.undoActionName ?? "")
     await undo()
     same("undo removes an append", before)
     report("the ID survives the save", Records.identifier(moved.path).id == id)
   }
+#else
+  /// Open the one file in Documents the way a tap in the document browser does.
+  static func pick() {
+    Task { @MainActor in
+      for _ in 0..<40 where hooks == nil {
+        try? await Task.sleep(for: .seconds(0.5))
+        let files = try? FileManager.default.contentsOfDirectory(
+          at: .documentsDirectory, includingPropertiesForKeys: nil)
+        guard let file = files?.first(where: { $0.pathExtension == "md" }),
+          let browser = browser(window?.rootViewController)
+        else { continue }
+        browser.delegate?.documentBrowser?(browser, didPickDocumentsAt: [file])
+        return
+      }
+    }
+  }
+  private static func browser(_ root: UIViewController?) -> UIDocumentBrowserViewController? {
+    guard let root else { return nil }
+    if let found = root as? UIDocumentBrowserViewController { return found }
+    if let found = (root as? UIDocumentViewController)?.launchOptions.browserViewController {
+      return found
+    }
+    let next = root.children + [root.presentedViewController].compactMap { $0 }
+    return next.lazy.compactMap(browser).first
+  }
+  /// iOS has no save command. Give autosave time, then let the script rename the file outside
+  /// the app and open it again in a new process.
+  private static func documents(_ url: URL, _ original: String) async throws {
+    try await type("saved ", before: "chapter index")
+    hooks!.compose("An unfinished thought\n")
+    await settle()
+    UIApplication.shared.sendAction(
+      #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    // iOS chooses when to save. Measure it, since a fixed wait would test the clock.
+    let start = Date()
+    var disk = original
+    while !disk.utf8.elementsEqual(text.utf8), Date().timeIntervalSince(start) < 45 {
+      await settle(0.5)
+      disk = try String(contentsOf: url, encoding: .utf8)
+    }
+    print("      seconds until autosave:", Int(Date().timeIntervalSince(start)))
+    report("autosave writes the edit", disk.utf8.elementsEqual(text.utf8) && disk != original)
+    if disk.utf8.elementsEqual(original.utf8) { print("      the file still holds the original") }
+    report("the file carries an ID after saving", Records.identifier(url.path).id != nil)
+    report("a draft never enters the manuscript", !disk.contains("An unfinished thought"))
+  }
+  private static func reopened(_ url: URL) async throws {
+    let before = text
+    report("the ID survives a rename", Records.identifier(url.path).id != nil)
+    report("the saved edit survives a new process", before.contains("A saved chapter index"))
+    report("the draft survives a new process", hooks!.pending() == "An unfinished thought\n")
+    hooks!.compose(hooks!.pending())
+    await settle()
+    hooks!.commit()
+    await settle()
+    same("append adds the exact draft", before + "An unfinished thought\n")
+    hooks!.undoManager()?.undo()
+    await settle()
+    same("undo removes an append", before)
+  }
+#endif
 }

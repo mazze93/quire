@@ -4,7 +4,6 @@ import SwiftUI
 
 @main struct Tests {
   static func main() throws {
-    tryTypingInline()
     let lesson = History.lesson
     let example = URL(fileURLWithPath: "Examples/ClassClosure/readers.csv")
     let exampleDigest = try Research.fingerprint(example)
@@ -90,33 +89,6 @@ import SwiftUI
     precondition((try? Research.rows("a,b\n1,\"x", separator: ",")) == nil)
     precondition(Research.table([["a|b"]]).contains("&#124;"))
     print("Report, fences and CSV passed")
-  }
-
-  static func tryTypingInline() {
-    for prefix in ["", "A ", "# ", "👩🏽‍🔬 Cafe\u{301} ", "A\r\n**"] {
-      for sourceMode in [false, true] {
-        var buffer = AttributedString(prefix + "tail")
-        let start = buffer.characters.index(buffer.startIndex, offsetBy: prefix.count)
-        var caret = AttributedTextSelection(insertionPoint: start)
-        var expected = prefix
-        for letter in "edit** here " {
-          buffer.replaceSelection(&caret, withCharacters: [letter])
-          expected.append(letter)
-          Palette.styles[0].restyle(&buffer, selection: &caret, sourceMode: sourceMode)
-          precondition(String(buffer.characters) == expected + "tail")
-          guard case .insertionPoint(let pos) = caret.indices(in: buffer) else {
-            fatalError("Lost caret")
-          }
-          precondition(String(buffer.characters[..<pos]) == expected)
-        }
-      }
-    }
-    var buffer = AttributedString("before old after")
-    var selection = AttributedTextSelection(range: buffer.range(of: "old")!)
-    Palette.styles[1].restyle(&buffer, selection: &selection, sourceMode: false)
-    buffer.replaceSelection(&selection, withCharacters: "new")
-    precondition(String(buffer.characters) == "before new after")
-    print("Inline typing and range replacement passed")
   }
 
   static func expect(_ passed: Bool, line: UInt = #line) {

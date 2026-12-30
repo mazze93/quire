@@ -29,6 +29,9 @@ struct Draft: FileDocument {
   }
 }
 @main struct Quire: App {
+  #if TRIAL && !os(macOS)
+    init() { Trial.pick() }
+  #endif
   var body: some Scene {
     DocumentGroup(newDocument: Draft()) { file in
       Desk(draft: file.$document, document: file.fileURL)
@@ -190,6 +193,8 @@ struct Jump: Equatable {
   let id: Int
   let section: Int
   let range: NSRange
+  /// Undo and redo continue a stretch of typing. A jump from the outline does not.
+  var typing = false
 }
 
 struct Desk: View {
@@ -220,7 +225,6 @@ struct Desk: View {
   }
 
   func go(_ i: Int) {
-    selection = AttributedTextSelection()
     index = i
     preview = false
     showTables = false
@@ -234,7 +238,6 @@ struct Desk: View {
   @State private var pending = ""
   @State private var endRequest = 0
   @State private var index = 0
-  @State private var selection = AttributedTextSelection()
   @State private var checkHash = ""
   /// What the open file picker is for.
   @State private var purpose = Purpose.tables
@@ -245,8 +248,7 @@ struct Desk: View {
   @State private var draftStatus = ""
   @State private var jump: Jump?
   @State private var opened = false
-  @State private var macRange = NSRange(location: 0, length: 0)
-  @State private var ink = AttributedString()
+  @State private var selected = NSRange(location: 0, length: 0)
   @State private var expanded = true
   @State private var sourceMode = false
   @State private var reviewKind = ""
@@ -287,48 +289,14 @@ struct Desk: View {
     ).nonEmpty ?? "Untitled"
   }
   func append(_ value: String) {
-    selection = AttributedTextSelection()
     section.wrappedValue = text + (text.hasSuffix("\n\n") ? "" : "\n\n") + value + "\n\n"
   }
-  func selectedRange() -> Range<String.Index>? {
-    #if os(macOS)
-      return Range(macRange, in: text)
-    #else
-      guard String(ink.characters).utf8.elementsEqual(text.utf8) else { return nil }
-      switch selection.indices(in: ink) {
-      case .insertionPoint(let point): return Range(point..<point, in: text)
-      case .ranges(let ranges):
-        guard ranges.ranges.count == 1, let range = ranges.ranges.first else { return nil }
-        return Range(range, in: text)
-      @unknown default: return nil
-      }
-    #endif
-  }
-  func style() {
-    #if !os(macOS)
-      if !String(ink.characters).utf8.elementsEqual(text.utf8) {
-        selection = AttributedTextSelection()
-        ink = sourceMode ? AttributedString(text) : p.manuscript(text)
-      } else {
-        p.restyle(&ink, selection: &selection, sourceMode: sourceMode)
-      }
-    #endif
-  }
-  private func followJump() {
-    #if !os(macOS)
-      guard let jump, jump.section == position,
-        let range = Range(jump.range, in: text), let target = Range(range, in: ink)
-      else { return }
-      self.jump = nil
-      selection = AttributedTextSelection(range: target)
-    #endif
-  }
+  func selectedRange() -> Range<String.Index>? { Range(selected, in: text) }
   func format(_ before: String, _ after: String = "", _ placeholder: String = "text") {
     var source = text
     if let range = selectedRange() {
       let replacement = before + (range.isEmpty ? placeholder : String(source[range])) + after
       source.replaceSubrange(range, with: replacement)
-      self.selection = AttributedTextSelection()
       section.wrappedValue = source
     } else {
       append(before + placeholder + after)
@@ -453,7 +421,6 @@ struct Desk: View {
       Divider()
       HStack {
         Button {
-          selection = AttributedTextSelection()
           edit("Add Section") {
             if !text.hasSuffix("\n") { $0[position] += "\n\n" }
             $0.insert("# New section\n\n", at: position + 1)
@@ -467,18 +434,15 @@ struct Desk: View {
         Spacer()
         Menu {
           Button("Move section up") {
-            selection = AttributedTextSelection()
             edit("Move Section") { $0.swapAt(position, position - 1) }
             index = position - 1
           }.disabled(
             position == 0 || (position == 1 && draft.parts.first?.hasPrefix("# ") == false))
           Button("Move section down") {
-            selection = AttributedTextSelection()
             edit("Move Section") { $0.swapAt(position, position + 1) }
             index = position + 1
           }.disabled(position + 1 >= draft.parts.count || (position == 0 && !text.hasPrefix("# ")))
           Button("Refresh outline") {
-            selection = AttributedTextSelection()
             edit("Refresh Outline") { $0 = Research.sections(Research.join($0)) }
             index = position
           }
@@ -560,7 +524,6 @@ struct Desk: View {
         }.fixedSize()
         Button {
           sourceMode.toggle()
-          style()
         } label: {
           Label(
             sourceMode ? "Style" : "Source",
@@ -681,7 +644,6 @@ struct Desk: View {
         draft.parts[claim.section].utf8.elementsEqual(claim.text.utf8)
       else { throw Research.Problem("The section changed. Select the claim again.") }
       let citation = try sourceFile.citation(row: row)
-      selection = AttributedTextSelection()
       let cited = try Research.cite(citation, in: claim.text, claim: claim.range)
       edit("Cite Source") { $0[claim.section] = cited }
       sheet = ""
@@ -761,46 +723,14 @@ struct Desk: View {
           }
         }.foregroundStyle(p.tint).padding(.horizontal, 35).frame(maxWidth: 750)
           .padding(.top, 34).padding(.bottom, 18)
-        #if os(macOS)
-          ManuscriptView(
-            text: text, range: $macRange, palette: p, plain: sourceMode,
-            edit: { value, run in edit("Typing", run: run) { $0[position] = value } },
-            jump: Binding(
-              get: { jump?.section == position ? jump : nil }, set: { jump = $0 })
-          )
-            .id(position)
-            .padding(.horizontal, 30).padding(.bottom, 12).frame(maxWidth: 750)
-            .frame(maxWidth: .infinity)
-        #else
-          TextEditor(
-            text: Binding(
-              get: { ink },
-              set: { value in
-                // Keep the exact buffer delivered with SwiftUI's selection transaction.
-                ink = value
-                let raw = String(value.characters)
-                if !raw.utf8.elementsEqual(text.utf8) { section.wrappedValue = raw }
-              }), selection: $selection
-          )
-          .onChange(of: ink) {
-            if !sourceMode && String(ink.characters).utf8.elementsEqual(text.utf8) {
-              p.restyle(&ink, selection: &selection, sourceMode: false)
-            }
-          }
-          .onAppear {
-            style()
-            followJump()
-          }
-          .onChange(of: jump) { followJump() }
-          .onChange(of: text) {
-            if !String(ink.characters).utf8.elementsEqual(text.utf8) { style() }
-          }
-          .onChange(of: p) { style() }
-          .id(position).font(.custom(p.font, size: p.size)).lineSpacing(p.leading)
-          .scrollContentBackground(.hidden).autocorrectionDisabled()
-          .padding(.horizontal, 30).padding(.bottom, 12).frame(maxWidth: 750)
-          .frame(maxWidth: .infinity)
-        #endif
+        ManuscriptView(
+          text: text, selected: $selected, palette: p, plain: sourceMode, undoManager: undoManager,
+          edit: { value, run in edit("Typing", run: run) { $0[position] = value } },
+          jump: Binding(get: { jump?.section == position ? jump : nil }, set: { jump = $0 })
+        )
+        .id(position)
+        .padding(.horizontal, 30).padding(.bottom, 12).frame(maxWidth: 750)
+        .frame(maxWidth: .infinity)
         if showTables {
           let tables = Research.tableProofs(text)
           Divider()
@@ -906,7 +836,6 @@ struct Desk: View {
             cited: Research.citations(draft.parts).filter { $0.citation.file == sourceFile.name },
             palette: p, open: open
           ) { item, next in
-            selection = AttributedTextSelection()
             edit("Update Footnote") {
               $0[item.section] = Research.replace(
                 item.citation, with: next, in: $0[item.section])
@@ -969,7 +898,7 @@ struct Desk: View {
               appendOnly = true
               pending = $0
             },
-            commit: commitAppend))
+            commit: commitAppend, url: { document }, undoManager: { undoManager }))
       }
     #endif
     .onChange(of: document) { openRecords() }
@@ -979,7 +908,8 @@ struct Desk: View {
           index = section
         } else {
           go(section)
-          jump = Jump(id: (jump?.id ?? 0) + 1, section: section, range: range)
+          jump = Jump(
+            id: (jump?.id ?? 0) + 1, section: section, range: range, typing: true)
         }
       }
     }
@@ -996,8 +926,7 @@ struct Desk: View {
       )
     }
     .onChange(of: position) {
-      selection = AttributedTextSelection()
-      macRange = NSRange(location: 0, length: 0)
+      selected = NSRange(location: 0, length: 0)
     }
     .fileImporter(
       isPresented: $importing, allowedContentTypes: [.data],
@@ -1052,146 +981,5 @@ struct Reader {
   extension Reader: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView { web }
     func updateUIView(_ view: WKWebView, context: Context) { update(context.coordinator) }
-  }
-#endif
-
-#if os(macOS)
-  /// Keep the native text view in charge of selection and text input. Undo belongs to the
-  /// document: a view discarded with its chapter would leave the undo stack pointing at it.
-  /// SwiftUI supplies chapter changes. Styling only touches storage attributes.
-  private struct ManuscriptView: NSViewRepresentable {
-    var text: String
-    @Binding var range: NSRange
-    var palette: Palette
-    var plain: Bool
-    let edit: (String, String) -> Void
-    @Binding var jump: Jump?
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeNSView(context: Context) -> NSScrollView {
-      let scroll = NSTextView.scrollableTextView()
-      let view = scroll.documentView as! NSTextView
-      scroll.drawsBackground = false
-      view.drawsBackground = false
-      view.isRichText = false
-      view.allowsUndo = false
-      view.isAutomaticSpellingCorrectionEnabled = false
-      view.isAutomaticQuoteSubstitutionEnabled = false
-      view.isAutomaticDashSubstitutionEnabled = false
-      view.delegate = context.coordinator
-      view.string = text
-      context.coordinator.decorate(view)
-      // Wait for layout, or the scroll has no line to reach.
-      DispatchQueue.main.async { context.coordinator.follow(view) }
-      return scroll
-    }
-
-    func updateNSView(_ scroll: NSScrollView, context: Context) {
-      guard let view = scroll.documentView as? NSTextView else { return }
-      let coordinator = context.coordinator
-      let themeChanged = coordinator.owner.palette != palette || coordinator.owner.plain != plain
-      coordinator.owner = self
-      guard !view.hasMarkedText() else { return }
-      let changed = !view.string.utf8.elementsEqual(text.utf8)
-      if changed {
-        let previous = view.selectedRange()
-        coordinator.syncing = true
-        view.string = text
-        view.setSelectedRange(
-          NSRange(location: min(previous.location, view.string.utf16.count), length: 0))
-        coordinator.syncing = false
-      }
-      if changed || themeChanged { coordinator.decorate(view) }
-      if jump != nil { DispatchQueue.main.async { coordinator.follow(view) } }
-    }
-
-    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
-      var owner: ManuscriptView
-      var syncing = false
-      private var run = TypingRun()
-      private var changing = false
-      init(_ owner: ManuscriptView) { self.owner = owner }
-
-      func follow(_ view: NSTextView) {
-        guard let jump = owner.jump, NSMaxRange(jump.range) <= view.string.utf16.count
-        else { return }
-        owner.jump = nil
-        view.setSelectedRange(jump.range)
-        view.scrollRangeToVisible(jump.range)
-        view.window?.makeFirstResponder(view)
-      }
-
-      func textView(
-        _ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?
-      ) -> Bool {
-        if let replacementString {
-          run.change(range, replacementString)
-          changing = true
-        }
-        return true
-      }
-
-      func textDidChange(_ notification: Notification) {
-        changing = false
-        guard !syncing, let view = notification.object as? NSTextView else { return }
-        owner.edit(view.string, run.id)
-        if !view.hasMarkedText() { decorate(view) }
-        owner.range = view.selectedRange()
-      }
-
-      func textViewDidChangeSelection(_ notification: Notification) {
-        guard !syncing, let view = notification.object as? NSTextView else { return }
-        if !changing { run.end() }
-        owner.range = view.selectedRange()
-      }
-
-      func decorate(_ view: NSTextView) {
-        guard let storage = view.textStorage else { return }
-        syncing = true
-        defer { syncing = false }
-        let p = owner.palette
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = p.leading
-        let base: [NSAttributedString.Key: Any] = [
-          .font: NSFont(name: p.font, size: p.size) ?? NSFont.systemFont(ofSize: p.size),
-          .foregroundColor: NSColor(p.inkColor), .paragraphStyle: paragraph,
-        ]
-        view.insertionPointColor = NSColor(p.inkColor)
-        storage.beginEditing()
-        storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
-        if !owner.plain {
-          let styled = NSAttributedString(p.manuscript(view.string))
-          styled.enumerateAttributes(in: NSRange(location: 0, length: styled.length)) {
-            attributes, span, _ in
-            storage.addAttributes(attributes, range: span)
-          }
-          let string = view.string as NSString
-          var fence = ""
-          string.enumerateSubstrings(
-            in: NSRange(location: 0, length: string.length), options: .byLines
-          ) { line, span, _, _ in
-            guard let line else { return }
-            if Research.fenceBoundary(line, &fence) || !fence.isEmpty || line.hasPrefix("|") {
-              storage.addAttribute(
-                .font, value: NSFont.monospacedSystemFont(ofSize: p.size * Palette.codeScale, weight: .regular),
-                range: span)
-            } else if let n = Research.headingLevel(line) {
-              let size = p.size * Palette.headingScale(n)
-              let font = NSFont(name: p.font, size: size) ?? NSFont.boldSystemFont(ofSize: size)
-              storage.addAttributes(
-                [.font: font, .foregroundColor: NSColor(p.inkColor)], range: span)
-              storage.addAttributes(
-                [
-                  .font: NSFont.monospacedSystemFont(ofSize: p.size * Palette.markerScale, weight: .regular),
-                  .foregroundColor: NSColor(p.tint),
-                ], range: NSRange(location: span.location, length: n))
-            }
-          }
-        }
-        storage.endEditing()
-        view.typingAttributes = base
-      }
-    }
   }
 #endif

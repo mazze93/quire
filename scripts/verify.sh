@@ -12,6 +12,8 @@ if [[ -n "${QUIRE_REFERENCE:-}" ]]; then
   pdfinfo "$QUIRE_REFERENCE/class-closure-research-report.pdf" | grep -E '^Pages: +15$'
 fi
 swiftc Research.swift scripts/journal.swift -o .build/journal
+swiftc Research.swift History.swift Citations.swift scripts/sources.swift -o .build/sources
+.build/sources check docs/journal/SESSION.md docs/journal/data
 python3 scripts/snapshot.py
 node --check docs/reader.js
 for platform in macOS 'iOS Simulator'; do
