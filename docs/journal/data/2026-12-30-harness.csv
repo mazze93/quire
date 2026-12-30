@@ -1,0 +1,9 @@
+What the trial reported,What had happened,Where the fault was
+Undo ignored in seven checks,The app was not in front so the command reached nobody,Harness
+Keystrokes merged into one undo,No events separated the keystrokes,Harness
+Three settings behaved alike,The setting never reached the app,Harness
+A fix changed nothing,An old log was read as the new result,Harness
+The edit was not saved in 12 seconds,iOS saved later than the check waited,Harness
+Undo crashed after a chapter change,The Mac editor kept steps for a closed view,Quire
+Undo ignored after an append,The draft field had its own undo history,Quire
+Undo stopped at the chapter on iPhone,The iOS editor kept a second undo stack,Quire

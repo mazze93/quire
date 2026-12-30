@@ -1,0 +1,5 @@
+Initial history,Format,Bytes on disk,Round trip ms,Replay ms,Append ms
+500 × 8271 byte body,Previous,4215687,18,86,31
+500 × 8271 byte body,Protected,12365,575,85,15
+12 × 1048646 byte body,Previous,13779597,39,254,73
+12 × 1048646 byte body,Protected,962637,588,243,91

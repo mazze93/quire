@@ -92,3 +92,26 @@ Run scripts/history-bench.sh for a paired comparison. Each row measures a bulk w
 The protected round trip includes two passphrase derivations. These sets test small edits to stable bodies. They say little about unrelated revisions, cumulative typing latency or peak memory. Unlock still reconstructs every revision.
 
 Tests checked incorrect passphrases, altered bytes, Unicode, legacy conversion and stale writes. Nine native render pairs matched. The installed Mac build opened a disposable teaching document. The first simulator session stopped unexpectedly. A fresh boot reached the iPhone document screen. Physical device interaction is still pending.
+# Eight surprises, three bugs
+
+Between 27 and 30 December 2026 a trial app typed into the running editor and pressed undo, first on a Mac and then in an iPhone simulator. It gave eight results we did not expect. Three were faults in Quire. Five were faults in the trial.
+
+The first real one crashed the app. The Mac editor kept its own undo steps, and those steps outlived the chapter they came from.[^source-af00730b-d7bf-48ed-b809-a95dc8f2233b] The iPhone editor failed more quietly. Its undo stopped at the edge of the open chapter.[^source-30e35d62-8e4c-4bde-92bb-88a62e44647e] Both platforms now share one editor and undo belongs to the document.
+
+The false ones cost more time. An early run blamed Quire for ignoring undo when the app was simply behind another window. We wrote a new undo system to fix a second false result, then deleted it. A later run waited 12 seconds for iOS to save and called the edit lost.[^source-61e99f03-70ba-4265-9ef8-b7c20708e58a] The file was fine.
+
+So the trial now has to vouch for itself. It stamps each build, runs in a new folder and refuses to judge when something interferes. Known bugs are planted to see whether it notices. All of the ones we planted were caught.
+
+This session also changed what Quire remembers. An unfinished draft and a decision history follow the document through a rename. History has stronger protection, which makes a small archive slower to open. A 500 step history took 575 ms to write and read back, including two key derivations, and 12,365 bytes on disk.[^source-547ef21d-fc83-4bf3-94ec-9c9c48070885] The previous protected version took 222 ms on 21 December under a different load, so the two times are not a fair pair.
+
+Those four footnotes are the first in this journal that name a row. Each keeps the values it was written from. The build now stops when a cited row changes, and a person decides whether the sentence still holds.
+
+No physical iPhone has run any of this. That check waits for a signing identity.
+
+[^source-547ef21d-fc83-4bf3-94ec-9c9c48070885]: 2026-12-30-history.csv · row 3 · Initial history = 500 × 8271 byte body | Format = Protected | Bytes on disk = 12365 | Round trip ms = 575 | Replay ms = 85 | Append ms = 15 · SHA-256 adbcfa1fb7d4a2439fa229ffd7baca32ea33ad5caf3db02ddd0b1cc2b6925bc9
+
+[^source-af00730b-d7bf-48ed-b809-a95dc8f2233b]: 2026-12-30-harness.csv · row 7 · What the trial reported = Undo crashed after a chapter change | What had happened = The Mac editor kept steps for a closed view | Where the fault was = Quire · SHA-256 c7821c203cf645cef3713eb177d91d97a6fc0bab236d4c8ac8e78a8ac70b51fd
+
+[^source-30e35d62-8e4c-4bde-92bb-88a62e44647e]: 2026-12-30-harness.csv · row 9 · What the trial reported = Undo stopped at the chapter on iPhone | What had happened = The iOS editor kept a second undo stack | Where the fault was = Quire · SHA-256 c7821c203cf645cef3713eb177d91d97a6fc0bab236d4c8ac8e78a8ac70b51fd
+
+[^source-61e99f03-70ba-4265-9ef8-b7c20708e58a]: 2026-12-30-harness.csv · row 6 · What the trial reported = The edit was not saved in 12 seconds | What had happened = iOS saved later than the check waited | Where the fault was = Harness · SHA-256 c7821c203cf645cef3713eb177d91d97a6fc0bab236d4c8ac8e78a8ac70b51fd
