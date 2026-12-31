@@ -1,0 +1,38 @@
+name: Update README media
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.swift"
+      - "scripts/check-visual.sh"
+      - "scripts/visual.sh"
+      - "scripts/Visual.swift"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Render Folio and Tessera previews
+        run: ./scripts/check-visual.sh --update-readme
+
+      - name: Commit updated screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add docs/media/quire-folio.png docs/media/quire-tessera.png
+          if git diff --cached --quiet; then
+            echo "No screenshot changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Update Folio and Tessera README screenshots [skip ci]"
+          git push
