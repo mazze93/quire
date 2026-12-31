@@ -15,13 +15,20 @@ permissions:
 
 jobs:
   render:
-    runs-on: macos-latest
+    runs-on: xcode-27 # macOS 27. The macOS 26 image draws a blank sidebar offscreen.
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
       - name: Render Folio and Tessera previews
-        run: ./scripts/check-visual.sh --update-readme
+        run: |
+          status=0
+          ./scripts/check-visual.sh --update-readme || status=$?
+          if [ "$status" = 3 ]; then
+            echo "::warning::INCONCLUSIVE. This runner cannot draw the sidebar offscreen, so the pictures were left alone."
+            exit 0
+          fi
+          exit "$status"
 
       - name: Commit updated screenshots
         run: |
