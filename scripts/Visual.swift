@@ -50,11 +50,28 @@ import SwiftUI
         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
         bytesPerRow: 0, bitsPerPixel: 0)!
       host.cacheDisplay(in: host.bounds, to: bitmap)
+      if width > 760, !CommandLine.arguments.contains("--history"), sidebarColors(bitmap) < 8 {
+        print("INCONCLUSIVE the sidebar is blank, so this Mac cannot draw the window offscreen")
+        exit(3)
+      }
       let suffix = theme == 0 ? "" : "-dark"
       let file = URL(fileURLWithPath: CommandLine.arguments[1] + "-\(width)\(suffix).png")
       try bitmap.representation(using: .png, properties: [:])!.write(to: file)
       print(file.lastPathComponent, host.bounds)
       window.orderOut(nil)
     }
+  }
+
+  /// Two equal renders can both be blank. The chapter list always holds text, so it has many colors.
+  static func sidebarColors(_ bitmap: NSBitmapImageRep) -> Int {
+    var seen = Set<[Int]>()
+    for x in stride(from: 20, to: 230, by: 1) {
+      for y in stride(from: 110, to: 480, by: 3) {
+        var pixel = [Int](repeating: 0, count: 4)
+        bitmap.getPixel(&pixel, atX: x, y: y)
+        seen.insert(pixel)
+      }
+    }
+    return seen.count
   }
 }

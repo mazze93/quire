@@ -21,3 +21,7 @@ for platform in macOS 'iOS Simulator'; do
   xcodebuild -scheme Quire -configuration Debug -derivedDataPath "$PWD/.build/Xcode" -destination "generic/platform=$platform" CODE_SIGNING_ALLOWED=NO build >"$log" 2>&1 || { grep -E 'error:|failed' "$log" |head -20; exit 1; }
   grep 'BUILD SUCCEEDED' "$log"
 done
+# Xcode drops the version from the built app when the project does not set it.
+for app in Debug/Quire.app/Contents Debug-iphonesimulator/Quire.app; do
+  plutil -extract CFBundleShortVersionString raw ".build/Xcode/Build/Products/$app/Info.plist"
+done
