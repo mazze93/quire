@@ -18,7 +18,7 @@ jobs:
     runs-on: xcode-27 # macOS 27. The macOS 26 image draws a blank sidebar offscreen.
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Render Folio and Tessera previews
         run: |
